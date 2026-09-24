@@ -14,5 +14,6 @@
     "skipLibCheck": true
   },
   "include": ["src/**/*.js"],
+  "files": ["test/typecheck.js"],
   "exclude": ["node_modules", "types", "test"]
 }

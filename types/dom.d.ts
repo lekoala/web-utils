@@ -9,5 +9,6 @@ export * from "./dom/classes.js";
 export * from "./dom/create.js";
 export * from "./dom/events.js";
 export * from "./dom/html.js";
+export * from "./dom/json.js";
 export * from "./dom/query.js";
 export * from "./dom/ready.js";

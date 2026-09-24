@@ -1,6 +1,6 @@
 {
   "name": "@lekoala/web-utils",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Small zero-dependency browser utilities",
   "type": "module",
   "license": "MIT",
@@ -64,6 +64,10 @@
     "./dom/html": {
       "types": "./types/dom/html.d.ts",
       "import": "./src/dom/html.js"
+    },
+    "./dom/json": {
+      "types": "./types/dom/json.d.ts",
+      "import": "./src/dom/json.js"
     },
     "./dom/query": {
       "types": "./types/dom/query.d.ts",

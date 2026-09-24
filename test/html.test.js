@@ -46,6 +46,18 @@ test("html.one returns one element and ignores surrounding whitespace", () => {
   assert.equal(button.textContent, "Save");
 });
 
+test("html.one keeps non-HTML roots valid", () => {
+  assert.ok(html.one`<svg><circle r="1"></circle></svg>` instanceof Element);
+});
+
+test("html.element guarantees an HTMLElement root at runtime", () => {
+  const box = html.element`<div>${"x"}</div>`;
+  assert.ok(box instanceof HTMLElement);
+  assert.equal(box.textContent, "x");
+  assert.throws(() => html.element`<svg></svg>`, /HTML root element/);
+  assert.throws(() => html.element`<b></b><i></i>`, /html.element expects exactly one root element/);
+});
+
 test("html.one rejects multiple roots and text roots", () => {
   assert.throws(() => html.one`<span>A</span><span>B</span>`, /exactly one root element/);
   assert.throws(() => html.one`hello <span>A</span>`, /exactly one root element/);

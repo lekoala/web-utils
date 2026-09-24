@@ -78,6 +78,24 @@ function htmlTag(strings, ...values) {
 }
 
 /**
+ * @param {DocumentFragment} fragment
+ * @param {string} name
+ * @returns {Element}
+ */
+function singleRoot(fragment, name) {
+  const nodes = [...fragment.childNodes].filter((node) => {
+    if (node.nodeType === Node.COMMENT_NODE) return false;
+    return node.nodeType !== Node.TEXT_NODE || Boolean(node.textContent?.trim());
+  });
+
+  if (nodes.length !== 1 || !(nodes[0] instanceof Element)) {
+    throw new TypeError(`${name} expects exactly one root element`);
+  }
+
+  return nodes[0];
+}
+
+/**
  * Create exactly one root Element. Whitespace and comments around that element
  * are ignored; any other sibling content is rejected.
  *
@@ -86,22 +104,29 @@ function htmlTag(strings, ...values) {
  * @returns {Element}
  */
 function htmlOne(strings, ...values) {
-  const fragment = htmlTag(strings, ...values);
-  const nodes = [...fragment.childNodes].filter((node) => {
-    if (node.nodeType === Node.COMMENT_NODE) return false;
-    return node.nodeType !== Node.TEXT_NODE || Boolean(node.textContent?.trim());
-  });
+  return singleRoot(htmlTag(strings, ...values), "html.one");
+}
 
-  if (nodes.length !== 1 || !(nodes[0] instanceof Element)) {
-    throw new TypeError("html.one expects exactly one root element");
+/**
+ * Like html.one, but the root is checked to be an HTMLElement at runtime, so the
+ * HTMLElement return type is a guarantee rather than a cast. Non-HTML roots
+ * (`<svg>`, MathML) are rejected: use html.one for those.
+ *
+ * @param {TemplateStringsArray} strings
+ * @param {...unknown} values
+ * @returns {HTMLElement}
+ */
+function htmlElement(strings, ...values) {
+  const root = singleRoot(htmlTag(strings, ...values), "html.element");
+  if (!(root instanceof HTMLElement)) {
+    throw new TypeError("html.element expects an HTML root element; use html.one for SVG or MathML");
   }
-
-  return nodes[0];
+  return root;
 }
 
 /**
  * Minimal safe HTML tagged template.
  *
- * @type {typeof htmlTag & { one: typeof htmlOne }}
+ * @type {typeof htmlTag & { one: typeof htmlOne, element: typeof htmlElement }}
  */
-export const html = Object.assign(htmlTag, { one: htmlOne });
+export const html = Object.assign(htmlTag, { one: htmlOne, element: htmlElement });

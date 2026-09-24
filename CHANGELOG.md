@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-09-24
+
+### Added
+
+- `dom/html`: `html.element` — like `html.one`, but the root is checked to be an `HTMLElement` at runtime, so its return type is a guarantee rather than a cast. `html.one` keeps returning `Element` (SVG and MathML roots stay valid).
+- `dom/json`: `readJsonScript` — read a server-embedded JSON payload as `unknown`: `undefined` for a missing element or blank content, a `SyntaxError` naming the element (parser error as `cause`) for invalid JSON.
+- `test/typecheck.js`: type-level contract for these return types, checked by `bun run typecheck`.
+
 ## [0.2.0] - 2026-09-14
 
 ### Added

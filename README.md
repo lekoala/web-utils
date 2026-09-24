@@ -124,6 +124,27 @@ const button = html.one`<button>${label}</button>`;
 button.className = variant;
 ```
 
+`html.one` is honestly typed as `Element`: `` html.one`<svg>…</svg>` `` is valid. When the caller needs an `HTMLElement` (`dataset`, `hidden`, `focus()`…), use `html.element`, which checks the root at runtime and throws otherwise — the return type is a guarantee, not a cast:
+
+```js
+const card = html.element`<article>${title}</article>`;
+card.dataset.state = state;
+```
+
+## Embedded JSON payloads
+
+`readJsonScript` reads server-embedded data, typically `<script type="application/json">`, with one uniform behavior:
+
+```js
+import { readJsonScript } from "@lekoala/web-utils/dom/json";
+
+const payload = readJsonScript(root.querySelector("[data-events]")); // unknown
+```
+
+- a missing element or blank content returns `undefined` (distinct from an explicit `null` payload);
+- invalid JSON throws a `SyntaxError` naming the element, with the parser error as `cause`;
+- the result is `unknown` on purpose: validate it where its shape is known.
+
 ## Public subpaths
 
 | Subpath           | Main helpers                                                                          |
@@ -136,7 +157,8 @@ button.className = variant;
 | `form`            | `formDataToObject`                                                                    |
 | `dom/query`       | `qs`, `qsa`, `byId`                                                                   |
 | `dom/create`      | `ce`, `insertAfter`, `parseHTML`                                                      |
-| `dom/html`        | `html`, `html.one`                                                                    |
+| `dom/html`        | `html`, `html.one`, `html.element`                                                    |
+| `dom/json`        | `readJsonScript`                                                                      |
 | `dom/attrs`       | attribute/dataset helpers plus declarative value parsers                              |
 | `dom/classes`     | class helpers                                                                         |
 | `dom/events`      | `on`, `off`, `once`, `dispatch`                                                       |
