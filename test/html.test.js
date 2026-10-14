@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 
-GlobalRegistrator.register({ url: "http://localhost/" });
+GlobalRegistrator.register({ url: "http://localhost/", settings: { enableIframePageLoading: true } });
 
 const { html } = await import("../src/dom/html.js");
 
