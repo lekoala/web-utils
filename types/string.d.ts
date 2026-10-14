@@ -1,5 +1,11 @@
 /**
- * Convert words separated by any run of non-alphanumeric characters to lower camel case.
+ * Convert words separated by any run of non-letter/non-number characters to
+ * lower camel case. Unicode letters and combining marks are kept
+ * (`café-bar` → `caféBar`), including decomposed input (`e` + U+0301).
+ *
+ * The input is lowercased first (which can itself produce combining marks,
+ * e.g. `İ` → `i` + U+0307) and then NFC-normalized, so both precomposed and
+ * decomposed text keep their accents instead of losing them.
  *
  * A trailing separator with no following letter is preserved.
  *
@@ -9,6 +15,7 @@
  * camelize("foo.bar"); // "fooBar"
  * camelize("URL value"); // "urlValue"
  * camelize("hello-"); // "hello-"
+ * camelize("café-bar"); // "caféBar"
  *
  * @param {string} value
  * @returns {string}
@@ -55,6 +62,13 @@ export declare function interpolate(template: string, values: Record<string, unk
 }): string;
 /**
  * Remove combining diacritic marks while keeping the rest of the string.
+ * Only combining marks (`\p{M}`) that are diacritics are removed, so
+ * standalone ASCII characters such as `^`, `` ` `` and `·` are preserved.
+ * The result is recomposed to NFC so precomposed text (e.g. hangul) keeps
+ * its original code-unit length.
+ *
+ * Note: characters like `ł`, `ß` and `ø` have no decomposition and are kept
+ * as-is by design.
  *
  * @param {string} value
  * @returns {string}

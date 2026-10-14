@@ -19,6 +19,11 @@ export declare function appendParams(url: URL, params?: Record<string, QueryValu
  * Browser-only at call time when `base` is omitted (defaults to `location.href`);
  * pass `base` explicitly in SSR/non-browser code.
  *
+ * A base with an opaque origin (`file:`, `about:blank`, `data:` — whose
+ * `origin` is the string `"null"`) cannot be same-origin with anything, so
+ * the input is conservatively reported as external. This keeps helpers that
+ * gate `rel="noopener"` or warnings on this result safe on such pages.
+ *
  * @param {string | URL} input
  * @param {string | URL} [base]
  * @returns {boolean}

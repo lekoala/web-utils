@@ -35,6 +35,20 @@ test("string case helpers match the documented edge cases", () => {
   assert.equal(camelToDash("fooBarURL"), "foo-bar-url");
 });
 
+test("camelize keeps unicode letters instead of dropping them", () => {
+  assert.equal(camelize("café-bar"), "caféBar");
+  assert.equal(camelize("élan-vital"), "élanVital");
+});
+
+test("camelize preserves combining marks", () => {
+  assert.equal(camelize("élan-vital"), "élanVital");
+  assert.equal(camelize("café-bar"), "caféBar");
+  assert.equal(
+    camelize(String.fromCharCode(0x130) + "stanbul-test"),
+    "i" + String.fromCharCode(0x307) + "stanbulTest",
+  ); // U+0130 / U+0307 stay dotted
+});
+
 test("interpolate replaces unknown placeholders with empty when requested", () => {
   const values = { name: "Ada" };
   assert.equal(interpolate("Hello {name} {missing}", values, { missing: "empty" }), "Hello Ada ");
@@ -44,6 +58,12 @@ test("interpolate replaces unknown placeholders with empty when requested", () =
 test("stripDiacritics removes combining marks while keeping letters", () => {
   assert.equal(stripDiacritics("Déjà Vu"), "Deja Vu");
   assert.equal(stripDiacritics("Grüße"), "Gruße");
+});
+
+test("stripDiacritics keeps standalone marks and stays NFC", () => {
+  assert.equal(stripDiacritics("2^3 `code` a·b"), "2^3 `code` a·b");
+  assert.equal(stripDiacritics("한국").length, 2);
+  assert.equal(slugify("C^2 vs C2"), "c-2-vs-c2");
 });
 
 test("value helpers are conservative", () => {
@@ -85,6 +105,11 @@ test("isExternalUrl uses URL origins", () => {
   const base = "https://example.test/a";
   assert.equal(isExternalUrl("/b", base), false);
   assert.equal(isExternalUrl("https://other.test/b", base), true);
+});
+
+test("isExternalUrl treats opaque origins as external", () => {
+  assert.equal(isExternalUrl("javascript:alert(1)", "file:///page.html"), true);
+  assert.equal(isExternalUrl("/other.html", "file:///page.html"), true);
 });
 
 test("debounce keeps only the last call", async () => {

@@ -12,7 +12,8 @@ export declare function getAttr(element: Element, name: string): string | null;
 export declare function hasAttr(element: Element, name: string): boolean;
 /**
  * Set one attribute or a map of attributes.
- * Null/undefined values remove the attribute.
+ * Null/undefined/false values remove the attribute, matching `html` where
+ * `false` renders nothing. Use `toggleAttr` for explicit boolean control.
  *
  * @param {Element} element
  * @param {string | Record<string, unknown>} name

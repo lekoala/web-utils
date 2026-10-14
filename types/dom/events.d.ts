@@ -1,5 +1,6 @@
 /**
  * Add one listener to one or more event types.
+ * Types may be an array or a whitespace-separated string.
  * No event is made passive implicitly: callers keep full control over preventDefault().
  * Returns a cleanup function for component teardown.
  *

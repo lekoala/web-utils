@@ -47,8 +47,12 @@ export function qsa(selector, root = document) {
 }
 
 /**
+ * Query an element by id. Shadow roots and document fragments expose
+ * `getElementById` too, so any non-element parent node works as root —
+ * useful inside web components.
+ *
  * @param {string} id
- * @param {Document} [root]
+ * @param {Document | ShadowRoot | DocumentFragment} [root]
  * @returns {HTMLElement | null}
  */
 export function byId(id, root = document) {

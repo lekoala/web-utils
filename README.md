@@ -113,7 +113,9 @@ button.disabled = disabled;
 button.addEventListener("click", save);
 ```
 
-That last split is intentional: templates describe structure and child content; native DOM APIs still handle attributes, properties and events. Interpolations inside tags or attributes are rejected instead of introducing a second template grammar.
+That last split is intentional: templates describe structure and child content; native DOM APIs still handle attributes, properties and events. Interpolations inside tags or attributes are rejected instead of introducing a second template grammar. Holes placed as the text of `script`, `style` — including inside SVG/MathML foreign content, where those elements are not raw-text — or `noscript` are rejected as well, so a dynamic value can never become script text or a stylesheet.
+
+Trust boundary: the static markup, `Node` values passed as holes, and registered custom elements are trusted code — `html` does not sanitize them. Sink rejection is enforced at template compilation and again just before each hole is replaced (covering markers moved by upgrade reactions), but a component that later moves children into `script`/`style` on insertion or afterwards is responsible for that behavior.
 
 ```js
 // Not supported on purpose:
@@ -130,6 +132,10 @@ button.className = variant;
 const card = html.element`<article>${title}</article>`;
 card.dataset.state = state;
 ```
+
+Fragments are adopted into the live `document`, so custom elements upgrade immediately: `ownerDocument === document` and properties assigned before insertion reach real setters. As a consequence, custom-element constructors run during the `html` call itself (`connectedCallback` still waits for insertion). `html.one`/`html.element` return a detached root (`parentNode === null`); only HTML whitespace (`\t\n\f\r `) around it is ignored — a non-breaking space is real text and is rejected.
+
+Two DOM details worth knowing: `<table>${rows}</table>` inserts `<tr>` directly under `<table>` without a `<tbody>` (use `<tbody>${rows}</tbody>` when selectors expect one), and passing the same node in two holes keeps a single copy at the last position.
 
 ## Embedded JSON payloads
 
@@ -190,10 +196,20 @@ The naming helpers are intentionally narrow. Verified behavior:
 | `foo.bar`   | `fooBar`   | `foo.bar`     | —             |
 | `URL value` | `urlValue` | —             | —             |
 | `hello-`    | `hello-`   | —             | —             |
+| `café-bar`  | `caféBar`  | —             | —             |
 | `fooBar`    | —          | —             | `foo-bar`     |
 | `fooBAR`    | —          | —             | `foo-bar`     |
 | `URLValue`  | —          | —             | `urlvalue`    |
 | `fooBarURL` | —          | —             | `foo-bar-url` |
+
+`stripDiacritics` removes only combining diacritic marks and recomposes to NFC, so standalone `^`, `` ` `` and `·` survive and precomposed text keeps its length; `ł`, `ß`, `ø` have no decomposition and are kept as-is. `camelize` likewise preserves accents in precomposed and decomposed input (lowercased, then NFC-normalized).
+
+## DOM behavior notes
+
+- `setAttr` removes the attribute for `null`, `undefined` **and `false`** (matching `html`, where `false` renders nothing); use `toggleAttr` for explicit boolean control.
+- `hasClass`/`toggleClass` accept space-separated names like `addClass`/`removeClass`; `on`/`off`/`once` accept an array or a whitespace-separated type string (`"click keydown"`).
+- `isExternalUrl` reports any input as external when the base has an opaque origin (`file:`, `about:blank`, `data:`), keeping `rel="noopener"`/warning gates safe on such pages.
+- `byId` accepts a `Document`, `ShadowRoot` or `DocumentFragment` as root.
 
 ## Development
 

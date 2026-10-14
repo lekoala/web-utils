@@ -1,4 +1,7 @@
 /**
+ * Test whether the element has every given class. Space-separated names are
+ * accepted, matching `addClass`/`removeClass`.
+ *
  * @param {Element} element
  * @param {string} name
  * @returns {boolean}
@@ -17,6 +20,10 @@ export declare function addClass(element: Element, ...names: string[]): Element;
  */
 export declare function removeClass(element: Element, ...names: string[]): Element;
 /**
+ * Toggle one or more classes. Space-separated names are accepted, matching
+ * `addClass`/`removeClass`: every token is toggled individually and the
+ * result is true when every token is present afterwards.
+ *
  * @param {Element} element
  * @param {string} name
  * @param {boolean} [force]

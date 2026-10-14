@@ -10,7 +10,7 @@ import {
   setData,
   toggleAttr,
 } from "../src/dom/attrs.js";
-import { addClass, removeClass, toggleClass } from "../src/dom/classes.js";
+import { addClass, hasClass, removeClass, toggleClass } from "../src/dom/classes.js";
 import { ce, insertAfter, parseHTML } from "../src/dom/create.js";
 import { dispatch, on, once } from "../src/dom/events.js";
 import { byId, qs, qsa } from "../src/dom/query.js";
@@ -95,13 +95,32 @@ test("toggleAttr and setData deletion respect native semantics", () => {
   assert.equal(element.dataset.drop, undefined);
 });
 
-test("class helpers accept space-separated convenience tokens", () => {
+test("setAttr removes attributes for false like null", () => {
+  const element = new FakeElement();
+  setAttr(element, "disabled", false);
+  assert.equal(element.hasAttribute("disabled"), false);
+  setAttr(element, { hidden: false, title: "x" });
+  assert.equal(element.hasAttribute("hidden"), false);
+  assert.equal(element.getAttribute("title"), "x");
+});
+
+test("class helpers stay consistent for multi-token names", () => {
   const element = new FakeElement();
   addClass(element, "one two", "three");
   assert.equal(element.classList.contains("two"), true);
   removeClass(element, "one three");
   assert.equal(element.classList.contains("one"), false);
   assert.equal(toggleClass(element, "active", true), true);
+});
+
+test("hasClass and toggleClass accept space-separated names", () => {
+  const element = new FakeElement();
+  addClass(element, "a b");
+  assert.equal(hasClass(element, "a b"), true);
+  assert.equal(hasClass(element, "a c"), false);
+  assert.equal(toggleClass(element, "a b"), false);
+  assert.equal(hasClass(element, "a b"), false);
+  assert.equal(toggleClass(element, "a b", true), true);
 });
 
 test("event helpers support arrays, cleanup and CustomEvent detail", () => {
@@ -132,6 +151,19 @@ test("event helpers support arrays, cleanup and CustomEvent detail", () => {
   assert.deepEqual(detail, { ok: true });
 });
 
+test("event helpers split whitespace-separated type strings", () => {
+  const target = new EventTarget();
+  let calls = 0;
+  const cleanup = on(target, "a b", () => {
+    calls += 1;
+  });
+  target.dispatchEvent(new Event("a"));
+  target.dispatchEvent(new Event("b"));
+  cleanup();
+  target.dispatchEvent(new Event("a"));
+  assert.equal(calls, 2);
+});
+
 test("query helpers delegate to a supplied root", () => {
   const first = {};
   const second = {};
@@ -144,6 +176,9 @@ test("query helpers delegate to a supplied root", () => {
 
   const doc = { getElementById: (id) => (id === "a" ? first : null) };
   assert.equal(byId("a", doc), first);
+
+  const shadow = { getElementById: (id) => (id === "a" ? second : null) };
+  assert.equal(byId("a", shadow), second);
 });
 
 test("create helpers work with a supplied document and parent", () => {

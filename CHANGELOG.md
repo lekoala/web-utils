@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `dom/html`: reject interpolations under `script`/`style` in SVG/MathML foreign content and under `noscript`, closing the script-execution (WebKit) and stylesheet-injection gaps. Validation runs once per static template and is rechecked just before each hole is replaced, covering markers relocated by custom-element upgrade reactions during `document.importNode()`.
+- `dom/html`: hole markers carry a per-module random prefix and indices are range/uniqueness-checked, so a static `<!--web-utils-hole:0-->` comment can neither divert a value nor mask an invalid interpolation.
+- `dom/html`: adopt fragments into the live `document` (`document.importNode`), so custom elements upgrade immediately, `ownerDocument === document`, and pre-insertion property assignments reach real setters. Custom-element constructors now run during the `html` call (`connectedCallback` still waits for insertion).
+- `dom/html`: snapshot iterables before insertion, so live `NodeList`/`HTMLCollection` values move every node instead of every other one.
+- `dom/html`: accept nodes from other realms (iframe documents) as DOM instead of rendering `"[object HTMLDivElement]"`.
+- `dom/html`: `html.one`/`html.element` return a detached root (`parentNode === null`), accept single roots from another realm via `nodeType`/namespace checks instead of local `instanceof`, and only treat HTML whitespace as ignorable — a non-breaking-space root is now rejected instead of silently dropped.
+- `string`: `camelize` keeps Unicode letters and combining marks (`café-bar` → `caféBar`, decomposed `e` + U+0301 and `İ` keep their accents) via lowercase-then-NFC normalization.
+- `string`: `stripDiacritics` removes only combining diacritic marks and recomposes to NFC — standalone `^`, `` ` ``, `·` survive and `slugify` keeps them as separators.
+- `dom/attrs`: `setAttr(..., false)` removes the attribute instead of writing `"false"`; use `toggleAttr` for explicit boolean control.
+- `dom/classes`: `hasClass`/`toggleClass` accept space-separated names like `addClass`/`removeClass` instead of throwing or returning `false`.
+- `dom/events`: `on`/`off`/`once` split whitespace-separated type strings, so `"click keydown"` registers both types.
+- `url`: `isExternalUrl` reports external for opaque-origin bases (`file:`, `about:blank`, `data:`).
+- `dom/query`: `byId` accepts `Document`, `ShadowRoot` or `DocumentFragment` roots.
+
 ## [0.3.0] - 2026-09-24
 
 ### Added

@@ -20,7 +20,8 @@ export function hasAttr(element, name) {
 
 /**
  * Set one attribute or a map of attributes.
- * Null/undefined values remove the attribute.
+ * Null/undefined/false values remove the attribute, matching `html` where
+ * `false` renders nothing. Use `toggleAttr` for explicit boolean control.
  *
  * @param {Element} element
  * @param {string | Record<string, unknown>} name
@@ -31,7 +32,7 @@ export function setAttr(element, name, value) {
   /** @type {[string, unknown][]} */
   const entries = typeof name === "string" ? [[name, value]] : Object.entries(name);
   for (const [key, item] of entries) {
-    if (item == null) element.removeAttribute(key);
+    if (item == null || item === false) element.removeAttribute(key);
     else element.setAttribute(key, String(item));
   }
   return element;
