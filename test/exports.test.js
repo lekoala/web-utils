@@ -13,6 +13,8 @@ test("documented package subpaths resolve through exports", () => {
   assert.equal(typeof html, "function");
   assert.equal(typeof html.one, "function");
   assert.equal(typeof html.element, "function");
+  assert.equal(typeof html.safe, "function");
+  assert.equal(typeof html.safe.one, "function");
   assert.equal(typeof readJsonScript, "function");
 });
 

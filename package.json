@@ -92,6 +92,7 @@
   ],
   "scripts": {
     "test": "node --test",
+    "test:browser": "playwright test",
     "lint": "biome check .",
     "format": "biome format --write .",
     "typecheck": "tsc -p jsconfig.json",
@@ -103,6 +104,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.5.12",
     "@happy-dom/global-registrator": "^20.14.0",
+    "@playwright/test": "1.64.0",
     "typescript": "^7.0.2"
   }
 }

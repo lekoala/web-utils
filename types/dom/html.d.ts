@@ -47,12 +47,44 @@ declare function htmlOne(strings: TemplateStringsArray, ...values: unknown[]): E
  */
 declare function htmlElement(strings: TemplateStringsArray, ...values: unknown[]): HTMLElement;
 /**
+ * Restricted HTML presentation template. Unsupported elements/attributes throw.
+ * Only allowlisted HTML elements and attributes are accepted, including in DOM
+ * interpolations. Links resolve against document.baseURI and must use HTTP(S).
+ * Scripts, styles, embeds, SVG/MathML, custom elements, forms, event attributes,
+ * id/name and data-* are not allowed. Dynamic strings remain plain text.
+ *
+ * Input nodes are copied as allowed light DOM, never moved: listeners, JS
+ * properties and shadow trees are not copied. Registered components do not
+ * upgrade during reconstruction. This is a construction-time policy; later DOM
+ * edits, application event handlers and executable JS inputs remain trusted.
+ *
+ * @param {TemplateStringsArray} strings
+ * @param {...unknown} values
+ * @returns {DocumentFragment}
+ */
+declare function htmlSafe(strings: TemplateStringsArray, ...values: unknown[]): DocumentFragment;
+/**
+ * Like html.safe, returning exactly one detached HTML element.
+ *
+ * @param {TemplateStringsArray} strings
+ * @param {...unknown} values
+ * @returns {HTMLElement}
+ */
+declare function htmlSafeOne(strings: TemplateStringsArray, ...values: unknown[]): HTMLElement;
+/**
  * Minimal safe HTML tagged template.
  *
- * @type {typeof htmlTag & { one: typeof htmlOne, element: typeof htmlElement }}
+ * @type {typeof htmlTag & {
+ *   one: typeof htmlOne,
+ *   element: typeof htmlElement,
+ *   safe: typeof htmlSafe & { one: typeof htmlSafeOne }
+ * }}
  */
 export declare const html: typeof htmlTag & {
     one: typeof htmlOne;
     element: typeof htmlElement;
+    safe: typeof htmlSafe & {
+        one: typeof htmlSafeOne;
+    };
 };
 export {};

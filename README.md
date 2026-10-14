@@ -137,6 +137,61 @@ Fragments are adopted into the live `document`, so custom elements upgrade immed
 
 Two DOM details worth knowing: `<table>${rows}</table>` inserts `<tr>` directly under `<table>` without a `<tbody>` (use `<tbody>${rows}</tbody>` when selectors expect one), and passing the same node in two holes keeps a single copy at the last position.
 
+### Restricted presentation templates
+
+Use `html.safe` when a template should only produce ordinary HTML presentation content. It returns a `DocumentFragment`; `html.safe.one` returns exactly one detached `HTMLElement`.
+
+```js
+const card = html.safe.one`
+  <article class="card">
+    <h2>${title}</h2>
+    <ul>${items.map((item) => html.safe`<li>${item.label}</li>`)}</ul>
+    <a href="/help">Help</a>
+  </article>
+`;
+
+html.safe`<iframe></iframe>`; // TypeError
+html.safe`<svg></svg>`; // TypeError
+html.safe`<span onclick="run()">Run</span>`; // TypeError
+html.safe`<a href="javascript:run()">Run</a>`; // TypeError
+```
+
+The policy is an explicit allowlist. An unsupported element or attribute in the parsed template or an interpolated node throws a `TypeError`; it is not silently removed. Strings are still text, and holes are still limited to child content.
+
+Allowed elements:
+
+```text
+a abbr address article aside b bdi bdo blockquote br caption code col colgroup
+data dd del details dfn div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6
+header hgroup hr i ins kbd li main mark nav ol p pre q rp rt ruby s samp section
+small span strong sub summary sup table tbody td tfoot th thead time tr u ul var wbr
+```
+
+Allowed attributes are `class`, `title`, `lang`, `dir`, `hidden`, `role` and `aria-*`, plus these element-specific attributes:
+
+| Element | Attributes |
+| --- | --- |
+| `a` | `href` |
+| `col`, `colgroup` | `span` |
+| `data`, `li` | `value` |
+| `details` | `open` |
+| `ol` | `start`, `reversed`, `type` |
+| `td` | `colspan`, `rowspan` |
+| `th` | `colspan`, `rowspan`, `scope`, `abbr` |
+| `del`, `ins`, `time` | `datetime` |
+
+Links must resolve to HTTP(S). Relative URLs are resolved against `document.baseURI` and stored as absolute URLs, so moving the result or changing the base later cannot change the checked destination. This checks the URL scheme, not whether the destination is trustworthy.
+
+Scripts, styles, SVG/MathML, custom elements (including `is`), templates, embedded content, images/media and form controls are excluded. So are `on*`, inline `style`, `id`/`name`, `data-*`, `target` and `ping`. There is no option to relax this policy; use ordinary `html` for trusted structures that need these features.
+
+`download` and `tabindex` are also intentionally excluded from this presentation policy: it does not configure downloads or keyboard focus. Trusted component code can manage focus explicitly after construction. `del`/`ins` accept `datetime`, but their URL-bearing `cite` attribute remains excluded.
+
+DOM values are **reconstructed as allowed light DOM**, not moved or imported: listeners, property handlers, other JavaScript properties and shadow trees are not copied. Source nodes and live collections remain intact, and repeated nodes produce separate copies. Every interpolation is checked again, even if it came from an earlier `html.safe` call.
+
+DOM reconstruction uses an iterative traversal, without a fixed depth cutoff; available memory and browser DOM limits still apply. This does not impose a resource budget on inputs or change recursive iterable flattening. The helper `copySafeNode` is exported only for internal module sharing: its source and generated declaration are implementation details, not supported package entry points. The public API is `html.safe` / `html.safe.one`.
+
+This policy applies when constructing the result. It does not undo effects from creating an input node, sandbox JavaScript getters/iterators, constrain later DOM edits, or prevent application code from interpreting classes/attributes. Static template source remains developer-authored; this API is not a raw-HTML sanitizer for user-supplied markup. For that use case, use a maintained sanitizer as described in the [OWASP HTML sanitization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html#html-sanitization).
+
 ## Embedded JSON payloads
 
 `readJsonScript` reads server-embedded data, typically `<script type="application/json">`, with one uniform behavior:
@@ -163,7 +218,7 @@ const payload = readJsonScript(root.querySelector("[data-events]")); // unknown
 | `form`            | `formDataToObject`                                                                    |
 | `dom/query`       | `qs`, `qsa`, `byId`                                                                   |
 | `dom/create`      | `ce`, `insertAfter`, `parseHTML`                                                      |
-| `dom/html`        | `html`, `html.one`, `html.element`                                                    |
+| `dom/html`        | `html`, `html.one`, `html.element`, `html.safe`, `html.safe.one`                       |
 | `dom/json`        | `readJsonScript`                                                                      |
 | `dom/attrs`       | attribute/dataset helpers plus declarative value parsers                              |
 | `dom/classes`     | class helpers                                                                         |
@@ -228,6 +283,10 @@ bun run typecheck
 bun run types
 bun run lint
 bun run format
+bunx playwright install chromium firefox webkit
+bun run test:browser
 ```
 
 `bun run types` generates the published declarations in `types/` from the JSDoc-annotated JavaScript source.
+
+The browser CI job installs Chromium, Firefox and WebKit and runs `test:browser`, including the restricted-template policy and the foreign script/style, custom-element upgrade and live-collection regressions. `verify` remains the fast local lint/type/unit-test check.

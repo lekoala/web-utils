@@ -8,6 +8,12 @@ export function typeContract() {
   const element = html.element`<span></span>`;
   element.dataset.state = "ok";
 
+  /** @type {HTMLElement} */
+  const safe = html.safe.one`<span></span>`;
+  safe.dataset.state = "ok";
+  /** @type {DocumentFragment} */
+  const safeFragment = html.safe`<span>${"text"}</span>`;
+
   // @ts-expect-error html.one stays honestly typed as Element (it accepts <svg> roots)
   /** @type {HTMLElement} */ const one = html.one`<span></span>`;
 
@@ -15,5 +21,5 @@ export function typeContract() {
   // @ts-expect-error the payload is unknown until the consumer validates it
   payload.length;
 
-  return [element, one];
+  return [element, one, safe, safeFragment];
 }
