@@ -31,6 +31,7 @@ test("compares dates and returns signed differences", () => {
   assert.equal(civil.compareDates("0000-12-31", "0001-01-01"), -1);
   assert.equal(civil.compareDates("2024-01-01", "2024-01-01"), 0);
   assert.equal(civil.compareDates("2024-01-01", "2023-12-31"), 1);
+  assert.throws(() => civil.compareDates("2024-02-30", "2024-02-30"), RangeError);
   assert.equal(civil.daysBetween("2024-02-28", "2024-03-01"), 2);
   assert.equal(civil.daysBetween("2024-03-01", "2024-02-28"), -2);
   assert.throws(() => civil.daysBetween("2024-02-30", "2024-03-01"), RangeError);
@@ -101,5 +102,13 @@ test("agrees with Temporal across year transitions and civil date boundaries", (
         assert.equal(civil.daysBetween(value, expected.toString()), date.until(expected).days);
       }
     }
+  }
+});
+
+test("ISO weekdays and week numbers agree with Temporal over a Gregorian cycle", () => {
+  for (let date = Temporal.PlainDate.from("2000-01-01"); date.year < 2400; date = date.add({ days: 1 })) {
+    const value = date.toString();
+    assert.equal(civil.civilWeekday(value), date.dayOfWeek, value);
+    assert.equal(civil.isoWeekNumber(value), date.weekOfYear, value);
   }
 });

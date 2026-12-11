@@ -84,8 +84,9 @@ export function monthKey(value) {
 
 /** Compare canonical dates. @param {string} a @param {string} b @returns {-1|0|1} */
 export function compareDates(a, b) {
-  const difference = daysBetween(b, a);
-  return difference < 0 ? -1 : difference > 0 ? 1 : 0;
+  requireDate(a);
+  requireDate(b);
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** Signed civil day difference (b - a). @param {string} a @param {string} b */

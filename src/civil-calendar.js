@@ -1,4 +1,11 @@
 /**
+ * Day offsets for civil calendar projections.
+ * Callers normalize all weekdays, including firstDay and the entries in
+ * hiddenDays, to integers from 1 (Monday) to 7 (Sunday) before calling.
+ *
+ * @module
+ */
+/**
  * Offset in civil days from a weekday back to its week start.
  * @param {number} weekday ISO weekday (Monday = 1, Sunday = 7)
  * @param {number} firstDay ISO weekday
