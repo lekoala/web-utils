@@ -102,6 +102,8 @@ await writeFile("dist/app.min.css", css);
 
 Local imports support UTF-8 stylesheets, `layer` for anonymous layers, and `layer(name)` for named layers. The bundler rejects local imports with media queries or `supports()`, circular imports, and namespace rules in a merged bundle. External imports stay in place, including their modifiers and repetitions. An external import that would land after rules or inside a layer causes an error. When rebasing assets, use `url()` for relative references, including inside functions such as `image-set()`. For standalone JavaScript builds, reuse the returned string for both the CSS asset and the embedded stylesheet.
 
+Relative `url()` references in untyped custom properties resolve against the stylesheet that uses the value. The bundler rejects relative `url()` references in custom properties when it merges stylesheets or changes the output directory. It also rejects query-only references in custom properties because they depend on the output filename. Use a root-relative or absolute URL for a custom property shared across stylesheets.
+
 ## Safe HTML templates
 
 `html` is deliberately much smaller than a rendering library. It exists for the common case where a handful of `document.createElement()` calls make simple markup hard to read.

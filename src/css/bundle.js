@@ -119,8 +119,7 @@ function importLayer(tokens, css, file) {
 }
 
 /** @param {string} value @param {string} file @param {string} base */
-function rebaseUrl(value, file, base) {
-  if (!value || EXTERNAL.test(value) || value.startsWith("#")) return null;
+function rebaseRelativeUrl(value, file, base) {
   if (dirname(file) === base && !value.startsWith("?")) return null;
   if (parse(file).root.toLowerCase() !== parse(base).root.toLowerCase()) {
     throw new Error(`Cannot rebase relative CSS url() from ${file} to ${base}`);
@@ -137,23 +136,57 @@ function rebaseUrl(value, file, base) {
   return prefix + path + (suffix < 0 ? "" : target.href.slice(suffix));
 }
 
-/** @param {string} css @param {Rule} rule @param {string} file @param {string} base */
-function renderRule(css, rule, file, base) {
+/** @param {string} css @param {Rule} rule @param {string} file @param {Bundle} bundle */
+function renderRule(css, rule, file, { base, merged }) {
+  const moved = dirname(file) !== base;
+  const checkCustomUrls = moved || merged;
   let output = "";
   let cursor = rule.tokens[0].start;
+  /** @type {string[]} */
+  const brackets = [];
+  let startsDeclaration = false;
+  let candidate = "";
+  let customName = "";
+  let customDepth = 0;
   for (const token of rule.tokens) {
+    if (trivia(token)) continue;
+    const { kind, text } = token;
+    const expected = brackets.at(-1);
+    if (brackets.length === customDepth && (text === ";" || text === "}")) customName = "";
+    if (candidate && text === ":") {
+      customName = candidate;
+      customDepth = brackets.length;
+    }
+    candidate =
+      !customName && startsDeclaration && expected === "}" && kind === "name" ? decodeCss(text) : "";
+    if (!candidate.startsWith("--")) candidate = "";
+
+    const close = bracketClose(token);
+    if (close) brackets.push(close);
+    else if (text === expected) brackets.pop();
+    startsDeclaration = text === "{" || text === "}" || text === ";";
+
     const url = token.url;
     if (!url) {
       if (
-        dirname(file) !== base &&
-        token.kind === "function" &&
-        decodeCss(token.text.slice(0, -1)).toLowerCase() === "url"
+        (moved || (customName && checkCustomUrls)) &&
+        kind === "function" &&
+        decodeCss(text.slice(0, -1)).toLowerCase() === "url"
       ) {
         throw new Error(`Unsupported CSS url() syntax in ${file} at offset ${token.start}`);
       }
       continue;
     }
-    const value = rebaseUrl(urlValue(token, css), file, base);
+    const original = urlValue(token, css);
+    if (!original || EXTERNAL.test(original) || original.startsWith("#")) continue;
+    // An untyped custom property's URL resolves where the value is used, which
+    // can be a different stylesheet from the declaration.
+    if (customName && (checkCustomUrls || original.startsWith("?"))) {
+      throw new Error(
+        `Relative CSS url() in custom property ${customName} cannot be bundled in ${file}: ${original}`,
+      );
+    }
+    const value = rebaseRelativeUrl(original, file, base);
     if (value === null) continue;
 
     // Replace just the argument, retaining the author's function spelling and
@@ -233,7 +266,7 @@ async function inlineFile(file, stack, bundle) {
     if (!layerOrder || hasImport) importsOpen = false;
     if (!layerOrder || bundle.hasExternal) bundle.importsOpen = false;
     if (!rule.terminated) throw new Error(`Unterminated CSS rule in ${file} at offset ${first.start}`);
-    output += at === "@namespace" ? css.slice(first.start, cursor) : renderRule(css, rule, file, bundle.base);
+    output += at === "@namespace" ? css.slice(first.start, cursor) : renderRule(css, rule, file, bundle);
   }
 
   return output + css.slice(cursor);

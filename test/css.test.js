@@ -57,6 +57,20 @@ test("minification preserves encoding declarations, license comments, and author
   assert.equal(minifyCss('.a { content: "broken\n"; }'), '.a { content: "broken\n"; }');
 });
 
+test("minification keeps a descendant combinator after a hex escape and comment", () => {
+  const cases = [
+    [String.raw`.\61/**/ :hover`, String.raw`.\61/**/ :hover`],
+    [String.raw`.\61/*! license */ :hover`, String.raw`.\61/*! license */ :hover`],
+    [String.raw`.\61/**/ /*! license */:hover`, String.raw`.\61/**/ /*! license */:hover`],
+    [String.raw`.\61/**/:hover`, String.raw`.\61:hover`],
+  ];
+  for (const [source, expected] of cases) {
+    const minified = minifyCss(`${source} { color: red; }`);
+    assert.equal(minified, `${expected}{color: red;}`);
+    assert.equal(minifyCss(minified), minified);
+  }
+});
+
 async function fixture(t, files) {
   const root = await mkdtemp(join(tmpdir(), "web-utils-css-"));
   t.after(() => rm(root, { force: true, recursive: true }));
@@ -110,10 +124,10 @@ test("bundling rebases URLs against the bundle directory and preserves CSS text"
     icon\).svg?q=1#symbol
   );
   mask: URL('shape.svg' /* keep */);
-  --query: url(?version);
   --other: url(#local), url(/public.svg), url(https://example.test/a.svg);
   --data: url(data:text/plain,/*raw*/);
   --text: myurl(other.png);
+  list-style-image: url(?version);
 }`,
   });
   const entry = join(root, "src/entry.css");
@@ -138,6 +152,23 @@ test("bundling rebases URLs against the bundle directory and preserves CSS text"
     assert.ok(raw.includes(unchanged));
   }
   assert.ok((await bundleCss(entry)).includes('url("my%20assets/part.css?version")'));
+});
+
+test("bundling rejects relative custom property URLs when merging or moving stylesheets", async (t) => {
+  const definition = String.raw`@media all { :root { \2d -image/**/: image-set(url("pixel.svg") 1x) } }`;
+  const root = await fixture(t, {
+    "entry.css": '@import "vars/theme.css";\n@import "use/rules.css";',
+    "vars/theme.css": definition,
+    "use/rules.css": ".probe { background-image: var(--image); }",
+    "query.css": ":root { --image: url(?version); }",
+  });
+  const source = join(root, "vars/theme.css");
+  assert.equal(await bundleCss(source), definition);
+  const error =
+    /Relative CSS url\(\) in custom property --image cannot be bundled in .*theme\.css: pixel\.svg/;
+  await assert.rejects(bundleCss(join(root, "entry.css")), error);
+  await assert.rejects(bundleCss(source, { outDir: join(root, "dist") }), error);
+  await assert.rejects(bundleCss(join(root, "query.css")), /custom property --image.*\?version/);
 });
 
 test("bundling preserves external imports only when their original order is expressible", async (t) => {

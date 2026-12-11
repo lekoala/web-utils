@@ -37,8 +37,10 @@ export function minifyCss(css) {
     const expected = brackets.at(-1);
     const endsCustom = brackets.length === customDepth && (text === ";" || text === expected);
     const inCustom = customDepth >= 0;
+    // Whitespace after a removed comment can become part of a hex escape.
+    const escapedSpace = space && comment && previous?.text.includes("\\");
     if (charset || (inCustom && !endsCustom) || (kind === "comment" && text.startsWith("/*!"))) {
-      if (!charset && !inCustom && space && previous) output += " ";
+      if (!charset && !inCustom && space && previous) output += escapedSpace ? "/**/ " : " ";
       output += text;
       space = comment = false;
       if (text === ";") charset = false;
@@ -52,11 +54,8 @@ export function minifyCss(css) {
     } else {
       const layout = nested === 0 && (STRUCTURAL.has(text) || STRUCTURAL.has(previous?.text ?? ""));
       if (
-        comment &&
-        previous &&
-        !COMMENT_BOUNDARY.has(previous.text) &&
-        !COMMENT_BOUNDARY.has(text) &&
-        (!space || previous.text.includes("\\"))
+        (escapedSpace && !layout) ||
+        (comment && !space && previous && !COMMENT_BOUNDARY.has(previous.text) && !COMMENT_BOUNDARY.has(text))
       ) {
         output += "/**/";
       }

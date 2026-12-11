@@ -7,7 +7,7 @@ import { expect, test } from "@playwright/test";
 
 test("minification preserves selector and value token boundaries", async ({ page }) => {
   const css = String.raw`
-    .parent /**/ .child {
+    .paren\74/**/ .child {
       display: block;
       width: calc(3px + 2px);
       --unit: 5/**/px;
