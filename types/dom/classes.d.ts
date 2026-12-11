@@ -1,4 +1,12 @@
 /**
+ * Split strings into class tokens, discarding duplicates in order of first
+ * appearance and ignoring non-string inputs.
+ *
+ * @param {...unknown} names
+ * @returns {string[]}
+ */
+export declare function classTokens(...names: unknown[]): string[];
+/**
  * Test whether the element has every given class. Space-separated names are
  * accepted, matching `addClass`/`removeClass`.
  *
