@@ -1,6 +1,6 @@
 /**
- * Split strings into class tokens, discarding duplicates in order of first
- * appearance and ignoring non-string inputs.
+ * Split strings on ASCII whitespace, like the DOM class attribute. Discard
+ * duplicates in order of first appearance and ignore non-string inputs.
  *
  * @param {...unknown} names
  * @returns {string[]}

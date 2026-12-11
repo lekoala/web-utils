@@ -261,7 +261,7 @@ The naming helpers are intentionally narrow. Verified behavior:
 
 ## DOM behavior notes
 
-- `classTokens(...names)` accepts strings and returns unique class tokens in first-seen order. Other values are ignored.
+- `classTokens(...names)` splits strings on ASCII whitespace and returns unique class tokens in first-seen order. Other values are ignored.
 - `upgradeProperties(element, properties)` replays own properties assigned before custom-element definition through their prototype setters. Call it when the element is ready to receive the properties in the supplied order.
 
 - `setAttr` removes the attribute for `null`, `undefined` **and `false`** (matching `html`, where `false` renders nothing); use `toggleAttr` for explicit boolean control.

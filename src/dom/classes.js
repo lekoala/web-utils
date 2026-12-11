@@ -1,23 +1,30 @@
 /**
- * Split space-separated class names into individual tokens, like the
- * `class` attribute. Empty entries are ignored.
+ * Split class names, ignoring empty entries.
  *
  * @param {string[]} names
+ * @param {RegExp} [separator]
  * @returns {string[]}
  */
-function splitClassTokens(names) {
-  return names.flatMap((name) => String(name).split(/\s+/).filter(Boolean));
+function splitClassTokens(names, separator = /\s+/) {
+  return names.flatMap((name) => String(name).split(separator).filter(Boolean));
 }
 
 /**
- * Split strings into class tokens, discarding duplicates in order of first
- * appearance and ignoring non-string inputs.
+ * Split strings on ASCII whitespace, like the DOM class attribute. Discard
+ * duplicates in order of first appearance and ignore non-string inputs.
  *
  * @param {...unknown} names
  * @returns {string[]}
  */
 export function classTokens(...names) {
-  return [...new Set(splitClassTokens(names.filter((name) => typeof name === "string")))];
+  return [
+    ...new Set(
+      splitClassTokens(
+        names.filter((name) => typeof name === "string"),
+        /[\t\n\f\r ]+/,
+      ),
+    ),
+  ];
 }
 
 /**

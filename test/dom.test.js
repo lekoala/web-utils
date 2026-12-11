@@ -241,6 +241,11 @@ test("classTokens accepts strings and keeps unique tokens in input order", () =>
   assert.deepEqual(classTokens(" ", undefined), []);
 });
 
+test("classTokens splits only on ASCII whitespace", () => {
+  assert.deepEqual(classTokens("a b\tc\nd\fe\rf"), ["a", "b", "c", "d", "e", "f"]);
+  assert.deepEqual(classTokens("a\u00a0b", "c\u2003d", "e\u000bf"), ["a\u00a0b", "c\u2003d", "e\u000bf"]);
+});
+
 test("DOM class helpers still coerce names and toggle repeated tokens in order", () => {
   const element = new FakeElement();
   addClass(element, 42);
