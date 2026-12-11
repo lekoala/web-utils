@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-11
 
 ### Added
 
@@ -15,6 +15,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Browser tests and a CI job covering Chromium, Firefox and WebKit, including the restricted policy and the earlier script/style, custom-element and live-collection regressions.
 - `custom-elements`: `upgradeProperties` replays pre-definition properties through their setters.
 - `dom/classes`: `classTokens` returns unique class tokens from string arguments.
+
+### Changed
+
+- Development tooling updated: Bun 1.4.5, Biome 2.6.10, Playwright 1.66.0, happy-dom 21.0.4, `@types/node` 26.6.12 and `temporal-polyfill` 1.0.9. No runtime changes.
 
 ### Fixed
 

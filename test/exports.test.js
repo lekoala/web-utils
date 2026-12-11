@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { on } from "@lekoala/web-utils/dom/events";
 import { html } from "@lekoala/web-utils/dom/html";
@@ -16,6 +17,18 @@ test("documented package subpaths resolve through exports", () => {
   assert.equal(typeof html.safe, "function");
   assert.equal(typeof html.safe.one, "function");
   assert.equal(typeof readJsonScript, "function");
+});
+
+test("every subpath in the exports map resolves and ships its files", async () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  for (const [subpath, entry] of Object.entries(pkg.exports)) {
+    if (subpath === "./package.json") continue;
+    const mod = await import(`@lekoala/web-utils${subpath.slice(1)}`);
+    assert.ok(Object.keys(mod).length > 0, subpath);
+    for (const file of [entry.import, entry.types]) {
+      assert.ok(existsSync(new URL(`../${file}`, import.meta.url)), `${subpath}: ${file}`);
+    }
+  }
 });
 
 test("the package intentionally has no root barrel", async () => {
