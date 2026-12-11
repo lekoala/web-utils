@@ -29,12 +29,12 @@ Importing any module is SSR-safe: no module touches the DOM, globals, or observe
 
 `css/bundle` runs in Node and Bun. The `css` subpath also works in browsers.
 
-| Subpath             | Browser-only when calling without                     |
-|---------------------|-------------------------------------------------------|
-| `dom/*`             | an explicit `root` / `doc` / `parent` where supported |
+| Subpath                               | Browser-only when calling without                     |
+| ------------------------------------- | ----------------------------------------------------- |
+| `dom/*`                               | an explicit `root` / `doc` / `parent` where supported |
 | `custom-elements.defineCustomElement` | an explicit `registry`                                |
-| `url.isExternalUrl` | an explicit `base` (needs `location`)                 |
-| `form`              | works in any runtime with `FormData`                  |
+| `url.isExternalUrl`                   | an explicit `base` (needs `location`)                 |
+| `form`                                | works in any runtime with `FormData`                  |
 
 ## Install
 
@@ -209,16 +209,16 @@ small span strong sub summary sup table tbody td tfoot th thead time tr u ul var
 
 Allowed attributes are `class`, `title`, `lang`, `dir`, `hidden`, `role` and `aria-*`, plus these element-specific attributes:
 
-| Element | Attributes |
-| --- | --- |
-| `a` | `href` |
-| `col`, `colgroup` | `span` |
-| `data`, `li` | `value` |
-| `details` | `open` |
-| `ol` | `start`, `reversed`, `type` |
-| `td` | `colspan`, `rowspan` |
-| `th` | `colspan`, `rowspan`, `scope`, `abbr` |
-| `del`, `ins`, `time` | `datetime` |
+| Element              | Attributes                            |
+| -------------------- | ------------------------------------- |
+| `a`                  | `href`                                |
+| `col`, `colgroup`    | `span`                                |
+| `data`, `li`         | `value`                               |
+| `details`            | `open`                                |
+| `ol`                 | `start`, `reversed`, `type`           |
+| `td`                 | `colspan`, `rowspan`                  |
+| `th`                 | `colspan`, `rowspan`, `scope`, `abbr` |
+| `del`, `ins`, `time` | `datetime`                            |
 
 Links must resolve to HTTP(S). Relative URLs are resolved against `document.baseURI` and stored as absolute URLs, so moving the result or changing the base later cannot change the checked destination. This checks the URL scheme, not whether the destination is trustworthy.
 
@@ -249,20 +249,20 @@ const payload = readJsonScript(root.querySelector("[data-events]")); // unknown
 ## Public subpaths
 
 | Subpath           | Main helpers                                                                          |
-|-------------------|---------------------------------------------------------------------------------------|
+| ----------------- | ------------------------------------------------------------------------------------- |
 | `array`           | `toArray`                                                                             |
 | `string`          | `camelize`, `dashToCamel`, `camelToDash`, `interpolate`, `stripDiacritics`, `slugify` |
 | `value`           | `toBool`, `toInt`, `toFloat`, `stringToValue`                                         |
-| `civil-date`      | Gregorian validation, arithmetic, weekdays and ISO week numbers                         |
-| `civil-calendar`  | Week starts, month grids and visible-day offsets                                        |
+| `civil-date`      | Gregorian validation, arithmetic, weekdays and ISO week numbers                       |
+| `civil-calendar`  | Week starts, month grids and visible-day offsets                                      |
 | `timing`          | `debounce` (`cancel`, `flush`), `debounceLeading`, `throttle`, `debounceFrame`        |
 | `url`             | `appendParams`, `isExternalUrl`                                                       |
 | `form`            | `formDataToObject`                                                                    |
 | `css`             | `minifyCss`                                                                           |
-| `css/bundle`      | `bundleCss` (Node and Bun)                                                             |
+| `css/bundle`      | `bundleCss` (Node and Bun)                                                            |
 | `dom/query`       | `qs`, `qsa`, `byId`                                                                   |
 | `dom/create`      | `ce`, `insertAfter`, `parseHTML`                                                      |
-| `dom/html`        | `html`, `html.one`, `html.element`, `html.safe`, `html.safe.one`                       |
+| `dom/html`        | `html`, `html.one`, `html.element`, `html.safe`, `html.safe.one`                      |
 | `dom/json`        | `readJsonScript`                                                                      |
 | `dom/attrs`       | attribute/dataset helpers plus declarative value parsers                              |
 | `dom/classes`     | class helpers and `classTokens`                                                       |
@@ -289,7 +289,7 @@ They remain pure functions: they parse values but do not impose component defaul
 The naming helpers are intentionally narrow. Verified behavior:
 
 | Input       | `camelize` | `dashToCamel` | `camelToDash` |
-|-------------|------------|---------------|---------------|
+| ----------- | ---------- | ------------- | ------------- |
 | `foo-bar`   | `fooBar`   | `fooBar`      | —             |
 | `foo_bar`   | `fooBar`   | `foo_bar`     | —             |
 | `foo.bar`   | `fooBar`   | `foo.bar`     | —             |
