@@ -19,9 +19,12 @@ export function weekStartOffset(weekday, firstDay) {
  * @param {number} weekday ISO weekday of the first of the month
  * @param {number} daysInMonth
  * @param {number} firstDay ISO weekday
- * @param {number} [minimumWeeks]
+ * @param {number} [minimumWeeks] Non-negative integer minimum row count
+ * @throws {RangeError} If minimumWeeks is negative or not an integer
  */
 export function getMonthWeekOffsets(weekday, daysInMonth, firstDay, minimumWeeks = 0) {
+  if (!Number.isInteger(minimumWeeks) || minimumWeeks < 0)
+    throw new RangeError("Minimum weeks must be a non-negative integer");
   const start = weekStartOffset(weekday, firstDay);
   const count = Math.max(minimumWeeks, Math.ceil((daysInMonth - start) / 7));
   return Array.from({ length: count }, (_, row) =>

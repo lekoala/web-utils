@@ -26,6 +26,13 @@ test("month grids cover full weeks and can be padded", () => {
   assert.equal(getMonthWeekOffsets(1, 28, 1, 6)[5][6], 41);
 });
 
+test("month grids reject an invalid minimum week count", () => {
+  for (const minimumWeeks of [-1, 4.5, NaN, Infinity]) {
+    assert.throws(() => getMonthWeekOffsets(1, 28, 1, minimumWeeks), RangeError);
+  }
+  assert.equal(getMonthWeekOffsets(1, 28, 1, 0).length, 4);
+});
+
 test("collects visible days in either direction within the civil-day limit", () => {
   const hidden = new Set([6, 7]);
   assert.deepEqual(collectVisibleDayOffsets(5, 3, hidden), [0, 3, 4]);

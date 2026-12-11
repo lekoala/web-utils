@@ -16,7 +16,8 @@ export declare function weekStartOffset(weekday: number, firstDay: number): numb
  * @param {number} weekday ISO weekday of the first of the month
  * @param {number} daysInMonth
  * @param {number} firstDay ISO weekday
- * @param {number} [minimumWeeks]
+ * @param {number} [minimumWeeks] Non-negative integer minimum row count
+ * @throws {RangeError} If minimumWeeks is negative or not an integer
  */
 export declare function getMonthWeekOffsets(weekday: number, daysInMonth: number, firstDay: number, minimumWeeks?: number): number[][];
 /**
