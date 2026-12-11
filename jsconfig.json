@@ -4,6 +4,7 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "lib": ["es2022", "dom", "dom.iterable"],
+    "types": ["node"],
     "allowJs": true,
     "checkJs": true,
     "noEmit": true,

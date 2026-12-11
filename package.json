@@ -49,6 +49,14 @@
       "types": "./types/form.d.ts",
       "import": "./src/form.js"
     },
+    "./css": {
+      "types": "./types/css.d.ts",
+      "import": "./src/css.js"
+    },
+    "./css/bundle": {
+      "types": "./types/css/bundle.d.ts",
+      "import": "./src/css/bundle.js"
+    },
     "./dom": {
       "types": "./types/dom.d.ts",
       "import": "./src/dom.js"
@@ -113,6 +121,7 @@
     "@biomejs/biome": "^2.5.15",
     "@happy-dom/global-registrator": "^21.0.1",
     "@playwright/test": "1.64.0",
+    "@types/node": "^26.5.1",
     "temporal-polyfill": "1.0.5",
     "typescript": "^7.0.2"
   }

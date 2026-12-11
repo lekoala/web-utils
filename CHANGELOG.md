@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `css` and `css/bundle` provide conservative CSS minification and import bundling with cascade layers and relative URL rebasing.
 - `civil-date`: canonical Gregorian date parsing, arithmetic and ISO weekday and week helpers.
 - `civil-calendar`: week starts, whole-month grids and visible dates as civil-day offsets.
 - `dom/html`: `html.safe` and `html.safe.one` for restricted presentation markup. Explicit element/attribute allowlists reject active content, foreign namespaces, custom elements and unsafe link schemes. Interpolated nodes are rebuilt as allowed light DOM without listeners, JavaScript properties or shadow trees; source nodes are preserved.
