@@ -64,6 +64,20 @@ import { ce, html, on, qs, setAttr } from "@lekoala/web-utils/dom";
 
 Prefer the narrower subpath when a module only needs one domain.
 
+## Civil dates and calendars
+
+`civil-date` works with canonical Gregorian dates (`YYYY-MM-DD`) and months (`YYYY-MM`) in years `0000` to `9999`. Date calculations use UTC internally. `parseCivilDate` returns fields or `null`. Other operations throw a `RangeError` on invalid or out-of-domain values. Month and year addition constrain the day to the end of the target month.
+
+```js
+import { addMonths, civilWeekday } from "@lekoala/web-utils/civil-date";
+import { collectVisibleDayOffsets } from "@lekoala/web-utils/civil-calendar";
+
+addMonths("2024-01-31", 1); // "2024-02-29"
+collectVisibleDayOffsets(civilWeekday("2026-12-11"), 3, new Set([6, 7])); // [0, 3, 4]
+```
+
+`civil-calendar` takes ISO weekdays (Monday = 1, Sunday = 7) and returns offsets in days. Apply the offsets with the date representation your component uses.
+
 ## Safe HTML templates
 
 `html` is deliberately much smaller than a rendering library. It exists for the common case where a handful of `document.createElement()` calls make simple markup hard to read.
@@ -213,6 +227,8 @@ const payload = readJsonScript(root.querySelector("[data-events]")); // unknown
 | `array`           | `toArray`                                                                             |
 | `string`          | `camelize`, `dashToCamel`, `camelToDash`, `interpolate`, `stripDiacritics`, `slugify` |
 | `value`           | `toBool`, `toInt`, `toFloat`, `stringToValue`                                         |
+| `civil-date`      | Gregorian validation, arithmetic, weekdays and ISO week numbers                         |
+| `civil-calendar`  | Week starts, month grids and visible-day offsets                                        |
 | `timing`          | `debounce` (`cancel`, `flush`), `debounceLeading`, `throttle`, `debounceFrame`        |
 | `url`             | `appendParams`, `isExternalUrl`                                                       |
 | `form`            | `formDataToObject`                                                                    |
