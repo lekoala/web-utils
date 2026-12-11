@@ -71,6 +71,18 @@ test("minification keeps a descendant combinator after a hex escape and comment"
   }
 });
 
+test("class names beginning with two hyphens still allow minification", () => {
+  const css = `/* remove */ .--top:hover {
+    & .--nested:hover { color: red; }
+    --value:  a  b   ;
+  }
+  .next { color: blue; }`;
+  assert.equal(
+    minifyCss(css),
+    ".--top:hover{& .--nested:hover{color: red;}--value:  a  b   ;}.next{color: blue;}",
+  );
+});
+
 async function fixture(t, files) {
   const root = await mkdtemp(join(tmpdir(), "web-utils-css-"));
   t.after(() => rm(root, { force: true, recursive: true }));
@@ -161,6 +173,7 @@ test("bundling rejects relative custom property URLs when merging or moving styl
     "vars/theme.css": definition,
     "use/rules.css": ".probe { background-image: var(--image); }",
     "query.css": ":root { --image: url(?version); }",
+    "image-set.css": ':root { --image: image-set("pixel.svg" 1x); }',
   });
   const source = join(root, "vars/theme.css");
   assert.equal(await bundleCss(source), definition);
@@ -169,6 +182,27 @@ test("bundling rejects relative custom property URLs when merging or moving styl
   await assert.rejects(bundleCss(join(root, "entry.css")), error);
   await assert.rejects(bundleCss(source, { outDir: join(root, "dist") }), error);
   await assert.rejects(bundleCss(join(root, "query.css")), /custom property --image.*\?version/);
+  await assert.rejects(
+    bundleCss(join(root, "image-set.css"), { outDir: join(root, "dist") }),
+    /Relative CSS image-set\(\) URL in custom property --image/,
+  );
+});
+
+test("bundling rebases image-set strings and preserves namespace names and MIME types", async (t) => {
+  const css = `@namespace svg url("namespaces/x");
+svg|circle {
+  background-image: IMAGE-SET("small.png" 1x, 'img@2x.png' 2x type("image/png"), url(/absolute.png) 3x);
+  mask-image: -webkit-image-set("mask.png" 1x);
+  content: "small.png";
+}`;
+  const root = await fixture(t, { "src/entry.css": css });
+  assert.equal(
+    await bundleCss(join(root, "src/entry.css"), { outDir: join(root, "dist") }),
+    css
+      .replace('IMAGE-SET("small.png"', 'IMAGE-SET("../src/small.png"')
+      .replace("'img@2x.png'", "'../src/img@2x.png'")
+      .replace('"mask.png"', '"../src/mask.png"'),
+  );
 });
 
 test("bundling preserves external imports only when their original order is expressible", async (t) => {
@@ -209,5 +243,17 @@ test("bundling detects symlink cycles and reports the importing file for missing
   await assert.rejects(
     bundleCss(join(root, "missing.css")),
     /Cannot resolve CSS @import "missing-package\/css" from .*missing\.css/,
+  );
+});
+
+test("bundling reports unreadable and invalid UTF-8 stylesheets with their paths", async (t) => {
+  const root = await fixture(t, {
+    "src/entry.css": '@import "encoding.css";',
+    "src/encoding.css": Uint8Array.of(0xff),
+  });
+  await assert.rejects(bundleCss(join(root, "missing.css")), /Cannot resolve CSS stylesheet .*missing\.css/);
+  await assert.rejects(
+    bundleCss(join(root, "src/entry.css")),
+    /Invalid UTF-8 in CSS stylesheet .*encoding\.css/,
   );
 });

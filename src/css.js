@@ -18,6 +18,7 @@ export function minifyCss(css) {
   const brackets = [];
   let nested = 0;
   let customDepth = -1;
+  let customName = false;
   let charset = false;
   let space = false;
   let comment = false;
@@ -64,9 +65,12 @@ export function minifyCss(css) {
       space = comment = false;
 
       if (endsCustom) customDepth = -1;
-      if (text === ":" && previous?.kind === "name" && decodeCss(previous.text).startsWith("--")) {
-        customDepth = brackets.length;
-      }
+      if (text === ":" && customName) customDepth = brackets.length;
+      const declarationStart = expected === "}" && STRUCTURAL.has(previous?.text ?? "");
+      const conditionStart = expected === ")" && previous && bracketClose(previous) === ")";
+      customName = Boolean(
+        (declarationStart || conditionStart) && kind === "name" && decodeCss(text).startsWith("--"),
+      );
       previous = token;
     }
 

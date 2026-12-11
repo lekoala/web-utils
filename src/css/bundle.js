@@ -151,7 +151,10 @@ function renderRule(css, rule, file, { base, merged }) {
   for (const token of rule.tokens) {
     if (trivia(token)) continue;
     const { kind, text } = token;
+    const functionName = kind === "function" ? decodeCss(text.slice(0, -1)).toLowerCase() : "";
     const expected = brackets.at(-1);
+    // Direct string arguments are images. The MIME type string lives inside type().
+    const imageSetUrl = kind === "string" && expected === "image-set";
     if (brackets.length === customDepth && (text === ";" || text === "}")) customName = "";
     if (candidate && text === ":") {
       customName = candidate;
@@ -162,17 +165,16 @@ function renderRule(css, rule, file, { base, merged }) {
     if (!candidate.startsWith("--")) candidate = "";
 
     const close = bracketClose(token);
-    if (close) brackets.push(close);
-    else if (text === expected) brackets.pop();
+    if (close)
+      brackets.push(
+        functionName === "image-set" || functionName === "-webkit-image-set" ? "image-set" : close,
+      );
+    else if (text === (expected === "image-set" ? ")" : expected)) brackets.pop();
     startsDeclaration = text === "{" || text === "}" || text === ";";
 
     const url = token.url;
-    if (!url) {
-      if (
-        (moved || (customName && checkCustomUrls)) &&
-        kind === "function" &&
-        decodeCss(text.slice(0, -1)).toLowerCase() === "url"
-      ) {
+    if (!url && !imageSetUrl) {
+      if ((moved || (customName && checkCustomUrls)) && functionName === "url") {
         throw new Error(`Unsupported CSS url() syntax in ${file} at offset ${token.start}`);
       }
       continue;
@@ -182,8 +184,9 @@ function renderRule(css, rule, file, { base, merged }) {
     // An untyped custom property's URL resolves where the value is used, which
     // can be a different stylesheet from the declaration.
     if (customName && (checkCustomUrls || original.startsWith("?"))) {
+      const syntax = imageSetUrl ? "image-set() URL" : "url()";
       throw new Error(
-        `Relative CSS url() in custom property ${customName} cannot be bundled in ${file}: ${original}`,
+        `Relative CSS ${syntax} in custom property ${customName} cannot be bundled in ${file}: ${original}`,
       );
     }
     const value = rebaseRelativeUrl(original, file, base);
@@ -191,23 +194,36 @@ function renderRule(css, rule, file, { base, merged }) {
 
     // Replace just the argument, retaining the author's function spelling and
     // any trailing comments. Quotes also cover rebased paths with parentheses.
-    const quote = url.quoted ? css[url.start - 1] : '"';
+    const start = url?.start ?? token.start + 1;
+    const end = url?.end ?? token.end - 1;
+    const quoted = url?.quoted ?? true;
+    const quote = quoted ? css[start - 1] : '"';
     const escaped = value.replaceAll("\\", "\\\\").replaceAll(quote, `\\${quote}`);
-    output += css.slice(cursor, url.start) + (url.quoted ? escaped : `${quote}${escaped}${quote}`);
-    cursor = url.end;
+    output += css.slice(cursor, start) + (quoted ? escaped : `${quote}${escaped}${quote}`);
+    cursor = end;
   }
   return output + css.slice(cursor, rule.end);
 }
 
 /** @param {string} file @param {string[]} stack @param {Bundle} bundle */
 async function inlineFile(file, stack, bundle) {
-  const identity = await realpath(file);
+  const identity = await realpath(file).catch((cause) => {
+    throw new Error(`Cannot resolve CSS stylesheet ${file}`, { cause });
+  });
   if (stack.includes(identity)) {
     throw new Error(`Circular CSS import: ${[...stack, identity].join(" -> ")}`);
   }
   const entry = stack.length === 0;
   const nextStack = [...stack, identity];
-  const source = UTF8.decode(await readFile(file));
+  const bytes = await readFile(file).catch((cause) => {
+    throw new Error(`Cannot read CSS stylesheet ${file}`, { cause });
+  });
+  let source;
+  try {
+    source = UTF8.decode(bytes);
+  } catch (cause) {
+    throw new Error(`Invalid UTF-8 in CSS stylesheet ${file}`, { cause });
+  }
   const bom = source.startsWith("\uFEFF") ? 1 : 0;
   const charset = source.slice(bom).match(CHARSET);
   if (charset && charset[1].toLowerCase() !== "utf-8") {
@@ -266,6 +282,7 @@ async function inlineFile(file, stack, bundle) {
     if (!layerOrder || hasImport) importsOpen = false;
     if (!layerOrder || bundle.hasExternal) bundle.importsOpen = false;
     if (!rule.terminated) throw new Error(`Unterminated CSS rule in ${file} at offset ${first.start}`);
+    // A namespace URI is a literal identifier, even when written as url().
     output += at === "@namespace" ? css.slice(first.start, cursor) : renderRule(css, rule, file, bundle);
   }
 
