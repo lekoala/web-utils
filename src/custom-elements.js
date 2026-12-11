@@ -22,7 +22,8 @@ export function defineCustomElement(name, ctor, registry = globalThis.customElem
  */
 export function upgradeProperties(element, properties) {
   for (const property of properties) {
-    // biome-ignore lint/suspicious/noPrototypeBuiltins: Safari 15.0–15.3 lack Object.hasOwn.
+    // Combobox supports Safari 15.0–15.3, which lack Object.hasOwn.
+    // biome-ignore lint/suspicious/noPrototypeBuiltins: Preserve Safari 15 compatibility.
     if (!Object.prototype.hasOwnProperty.call(element, property)) continue;
     const value = Reflect.get(element, property);
     if (Reflect.deleteProperty(element, property)) Reflect.set(element, property, value);
