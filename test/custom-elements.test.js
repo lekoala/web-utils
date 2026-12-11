@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { defineCustomElement } from "../src/custom-elements.js";
+import { defineCustomElement, upgradeProperties } from "../src/custom-elements.js";
 
 test("defineCustomElement registers a free name", () => {
   const defined = new Map();
@@ -21,4 +21,29 @@ test("defineCustomElement skips an already-defined name", () => {
 
 test("defineCustomElement returns false without a registry", () => {
   assert.equal(defineCustomElement("x-el", class {}, undefined), false);
+});
+
+test("upgradeProperties replays own assignments through setters in list order", () => {
+  const calls = [];
+  const prototype = {
+    set first(value) {
+      calls.push(["first", value]);
+    },
+    set second(value) {
+      calls.push(["second", value]);
+    },
+    set inherited(value) {
+      calls.push(["inherited", value]);
+    },
+  };
+  const element = { second: false, first: undefined };
+  Object.setPrototypeOf(element, prototype);
+
+  upgradeProperties(element, ["missing", "inherited", "first", "second", "first"]);
+
+  assert.deepEqual(calls, [
+    ["first", undefined],
+    ["second", false],
+  ]);
+  assert.deepEqual(Object.keys(element), []);
 });

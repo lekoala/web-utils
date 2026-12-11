@@ -10,7 +10,7 @@ import {
   setData,
   toggleAttr,
 } from "../src/dom/attrs.js";
-import { addClass, hasClass, removeClass, toggleClass } from "../src/dom/classes.js";
+import { addClass, classTokens, hasClass, removeClass, toggleClass } from "../src/dom/classes.js";
 import { ce, insertAfter, parseHTML } from "../src/dom/create.js";
 import { dispatch, on, once } from "../src/dom/events.js";
 import { byId, qs, qsa } from "../src/dom/query.js";
@@ -229,4 +229,29 @@ test("domReady runs immediately or waits for DOMContentLoaded", () => {
   const noop = domReady(() => (immediate += 1), readyDoc);
   assert.equal(immediate, 1);
   assert.equal(typeof noop, "function");
+});
+
+test("classTokens accepts strings and keeps unique tokens in input order", () => {
+  assert.deepEqual(classTokens("  a\t b\n a ", null, 2, "b [&>svg]:size-4 c"), [
+    "a",
+    "b",
+    "[&>svg]:size-4",
+    "c",
+  ]);
+  assert.deepEqual(classTokens(" ", undefined), []);
+});
+
+test("classTokens splits only on ASCII whitespace", () => {
+  assert.deepEqual(classTokens("a b\tc\nd\fe\rf"), ["a", "b", "c", "d", "e", "f"]);
+  assert.deepEqual(classTokens("a\u00a0b", "c\u2003d", "e\u000bf"), ["a\u00a0b", "c\u2003d", "e\u000bf"]);
+});
+
+test("DOM class helpers still coerce names and toggle repeated tokens in order", () => {
+  const element = new FakeElement();
+  addClass(element, 42);
+  assert.equal(hasClass(element, 42), true);
+  assert.equal(toggleClass(element, "x x"), false);
+  assert.equal(hasClass(element, "x"), false);
+  assert.equal(toggleClass(element, "42 42"), true);
+  assert.equal(hasClass(element, "42"), true);
 });

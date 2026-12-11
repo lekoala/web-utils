@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - `dom/html`: `html.safe` and `html.safe.one` for restricted presentation markup. Explicit element/attribute allowlists reject active content, foreign namespaces, custom elements and unsafe link schemes. Interpolated nodes are rebuilt as allowed light DOM without listeners, JavaScript properties or shadow trees; source nodes are preserved.
 - Browser tests and a CI job covering Chromium, Firefox and WebKit, including the restricted policy and the earlier script/style, custom-element and live-collection regressions.
+- `custom-elements`: `upgradeProperties` replays pre-definition properties through their setters.
+- `dom/classes`: `classTokens` returns unique class tokens from string arguments.
 
 ### Fixed
 

@@ -1,12 +1,30 @@
 /**
- * Split space-separated class names into individual tokens, like the
- * `class` attribute. Empty entries are ignored.
+ * Split class names, ignoring empty entries.
  *
  * @param {string[]} names
+ * @param {RegExp} [separator]
  * @returns {string[]}
  */
-function classTokens(names) {
-  return names.flatMap((name) => String(name).split(/\s+/).filter(Boolean));
+function splitClassTokens(names, separator = /\s+/) {
+  return names.flatMap((name) => String(name).split(separator).filter(Boolean));
+}
+
+/**
+ * Split strings on ASCII whitespace, like the DOM class attribute. Discard
+ * duplicates in order of first appearance and ignore non-string inputs.
+ *
+ * @param {...unknown} names
+ * @returns {string[]}
+ */
+export function classTokens(...names) {
+  return [
+    ...new Set(
+      splitClassTokens(
+        names.filter((name) => typeof name === "string"),
+        /[\t\n\f\r ]+/,
+      ),
+    ),
+  ];
 }
 
 /**
@@ -18,7 +36,7 @@ function classTokens(names) {
  * @returns {boolean}
  */
 export function hasClass(element, name) {
-  const tokens = classTokens([name]);
+  const tokens = splitClassTokens([name]);
   return tokens.length > 0 && tokens.every((token) => element.classList.contains(token));
 }
 
@@ -28,7 +46,7 @@ export function hasClass(element, name) {
  * @returns {Element}
  */
 export function addClass(element, ...names) {
-  element.classList.add(...classTokens(names));
+  element.classList.add(...splitClassTokens(names));
   return element;
 }
 
@@ -38,7 +56,7 @@ export function addClass(element, ...names) {
  * @returns {Element}
  */
 export function removeClass(element, ...names) {
-  element.classList.remove(...classTokens(names));
+  element.classList.remove(...splitClassTokens(names));
   return element;
 }
 
@@ -53,7 +71,7 @@ export function removeClass(element, ...names) {
  * @returns {boolean}
  */
 export function toggleClass(element, name, force) {
-  const tokens = classTokens([name]);
+  const tokens = splitClassTokens([name]);
   for (const token of tokens) {
     if (force === undefined) element.classList.toggle(token);
     else element.classList.toggle(token, force);

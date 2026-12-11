@@ -1,4 +1,12 @@
 /**
+ * Split strings on ASCII whitespace, like the DOM class attribute. Discard
+ * duplicates in order of first appearance and ignore non-string inputs.
+ *
+ * @param {...unknown} names
+ * @returns {string[]}
+ */
+export declare function classTokens(...names: unknown[]): string[];
+/**
  * Test whether the element has every given class. Space-separated names are
  * accepted, matching `addClass`/`removeClass`.
  *

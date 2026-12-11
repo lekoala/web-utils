@@ -30,7 +30,7 @@ Importing any module is SSR-safe: no module touches the DOM, globals, or observe
 | Subpath             | Browser-only when calling without                     |
 |---------------------|-------------------------------------------------------|
 | `dom/*`             | an explicit `root` / `doc` / `parent` where supported |
-| `custom-elements`   | an explicit `registry`                                |
+| `custom-elements.defineCustomElement` | an explicit `registry`                                |
 | `url.isExternalUrl` | an explicit `base` (needs `location`)                 |
 | `form`              | works in any runtime with `FormData`                  |
 
@@ -221,10 +221,10 @@ const payload = readJsonScript(root.querySelector("[data-events]")); // unknown
 | `dom/html`        | `html`, `html.one`, `html.element`, `html.safe`, `html.safe.one`                       |
 | `dom/json`        | `readJsonScript`                                                                      |
 | `dom/attrs`       | attribute/dataset helpers plus declarative value parsers                              |
-| `dom/classes`     | class helpers                                                                         |
+| `dom/classes`     | class helpers and `classTokens`                                                       |
 | `dom/events`      | `on`, `off`, `once`, `dispatch`                                                       |
 | `dom/ready`       | `domReady`                                                                            |
-| `custom-elements` | `defineCustomElement`                                                                 |
+| `custom-elements` | `defineCustomElement`, `upgradeProperties`                                            |
 
 ## Attribute parsing
 
@@ -260,6 +260,9 @@ The naming helpers are intentionally narrow. Verified behavior:
 `stripDiacritics` removes only combining diacritic marks and recomposes to NFC, so standalone `^`, `` ` `` and `·` survive and precomposed text keeps its length; `ł`, `ß`, `ø` have no decomposition and are kept as-is. `camelize` likewise preserves accents in precomposed and decomposed input (lowercased, then NFC-normalized).
 
 ## DOM behavior notes
+
+- `classTokens(...names)` splits strings on ASCII whitespace and returns unique class tokens in first-seen order. Other values are ignored.
+- `upgradeProperties(element, properties)` replays own properties assigned before custom-element definition through their prototype setters. Call it when the element is ready to receive the properties in the supplied order.
 
 - `setAttr` removes the attribute for `null`, `undefined` **and `false`** (matching `html`, where `false` renders nothing); use `toggleAttr` for explicit boolean control.
 - `hasClass`/`toggleClass` accept space-separated names like `addClass`/`removeClass`; `on`/`off`/`once` accept an array or a whitespace-separated type string (`"click keydown"`).
