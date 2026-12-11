@@ -1,0 +1,182 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import test from "node:test";
+import { minifyCss } from "@lekoala/web-utils/css";
+import { bundleCss } from "@lekoala/web-utils/css/bundle";
+
+test("minification keeps token boundaries, CSS escapes, and opaque values", () => {
+  const css = String.raw`
+    .card /**/ .child {
+      width: calc(3px + 2px);
+      height: 1/* separator */px;
+      animation-name: \66/* separator */ oo;
+      content: "a  /* b */\"";
+      background: url(data:image/svg+xml,/*literal*/);
+      mask: URL(
+        icons/a\)b.svg
+      );
+      --empty:    ;
+      --value: 1/**/px   var(--other, ) { x  y };
+      \2d -escaped:  a  b   ;
+    }
+  `;
+  const minified = minifyCss(css);
+  assert.ok(minified.startsWith(".card .child{width: calc(3px + 2px);"));
+  assert.ok(minified.includes("height: 1/**/px;"));
+  assert.ok(minified.includes(String.raw`animation-name: \66/**/ oo;`));
+  assert.ok(minified.includes(String.raw`content: "a  /* b */\"";`));
+  assert.ok(minified.includes("url(data:image/svg+xml,/*literal*/)"));
+  assert.ok(
+    minified.includes(String.raw`URL(
+        icons/a\)b.svg
+      )`),
+  );
+  assert.ok(minified.includes("--empty:    ;--value: 1/**/px   var(--other, ) { x  y };"));
+  assert.ok(minified.includes(String.raw`\2d -escaped:  a  b   ;`));
+  assert.equal(minifyCss(minified), minified);
+});
+
+test("minification preserves encoding declarations, license comments, and authored fallbacks", () => {
+  const css = `\uFEFF@charset "UTF-8";\n/*! license */
+    @media (min-width: 20rem) {
+      .a {
+        margin-inline: 1rem;
+        color: red;
+        color: light-dark(red, blue);
+        &:hover { color: oklch(70% 0.1 40); }
+      }
+    }`;
+  const minified = minifyCss(css);
+  assert.ok(minified.startsWith('\uFEFF@charset "UTF-8"; /*! license */'));
+  assert.ok(minified.includes("@media (min-width: 20rem){"));
+  assert.ok(minified.includes("margin-inline: 1rem;color: red;color: light-dark(red, blue);"));
+  assert.ok(minified.includes("&:hover{color: oklch(70% 0.1 40);}"));
+  assert.equal(minifyCss('/* lead */ @charset  "UTF-8";'), '/* lead */ @charset  "UTF-8";');
+  assert.equal(minifyCss('.a { content: "broken\n"; }'), '.a { content: "broken\n"; }');
+});
+
+async function fixture(t, files) {
+  const root = await mkdtemp(join(tmpdir(), "web-utils-css-"));
+  t.after(() => rm(root, { force: true, recursive: true }));
+  for (const [file, contents] of Object.entries(files)) {
+    const path = join(root, file);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, contents);
+  }
+  return root;
+}
+
+test("bundling resolves multiline imports, package exports and cascade layers in source order", async (t) => {
+  const root = await fixture(t, {
+    "src/entry.css": `\uFEFF@charset "UTF-8";
+/* This is documentation.
+@import "missing.css";
+*/
+@layer base, ui;
+@IMPORT /* import comment */
+  URL("./parts/decorated.css") layer(ui.buttons); /* keep in raw output */
+@import "example/theme";
+@import "plain.css" layer;
+@import "plain.css" layer; .after { content: '@import "fake.css";'; }`,
+    "src/parts/decorated.css": '\uFEFF@charset "utf-8";\n<!-- .nested { color: red; } -->',
+    "src/plain.css": ".repeat { color: blue; }",
+    "node_modules/example/package.json": JSON.stringify({ exports: { "./theme": "./theme.css" } }),
+    "node_modules/example/theme.css": ".package { color: green; }",
+  });
+  const entry = join(root, "src/entry.css");
+  const raw = await bundleCss(entry);
+  assert.ok(raw.startsWith('\uFEFF@charset "UTF-8";'));
+  assert.match(raw, /@layer base, ui;[\s\S]*@layer ui\.buttons \{\s*\.nested[\s\S]*\.package/);
+  assert.ok(raw.includes("keep in raw output"));
+  assert.equal(raw.match(/@layer \{/g)?.length, 2);
+  assert.equal(raw.match(/\.repeat/g)?.length, 2);
+  assert.ok(!raw.includes("<!--"));
+  const min = await bundleCss(entry, { minify: true });
+  assert.equal(min, minifyCss(raw));
+  assert.ok(!min.includes("missing.css"));
+  assert.ok(min.includes(`content: '@import "fake.css";'`));
+});
+
+test("bundling rebases URLs against the bundle directory and preserves CSS text", async (t) => {
+  const root = await fixture(t, {
+    "src/entry.css": '@import "my%20assets/part.css";\n.hero { background: url(img/hero.svg); }',
+    "src/my assets/part.css": String.raw`
+/* url(comment.png) */
+.icons {
+  content: "url(string.png)";
+  background: u\72l(
+    icon\).svg?q=1#symbol
+  );
+  mask: URL('shape.svg' /* keep */);
+  --query: url(?version);
+  --other: url(#local), url(/public.svg), url(https://example.test/a.svg);
+  --data: url(data:text/plain,/*raw*/);
+  --text: myurl(other.png);
+}`,
+  });
+  const entry = join(root, "src/entry.css");
+  const raw = await bundleCss(entry, { outDir: join(root, "dist") });
+  assert.ok(
+    raw.includes(String.raw`u\72l(
+    "../src/my%20assets/icon).svg?q=1#symbol"
+  )`),
+  );
+  assert.ok(raw.includes("URL('../src/my%20assets/shape.svg' /* keep */)"));
+  assert.ok(raw.includes('url("../src/my%20assets/part.css?version")'));
+  assert.ok(raw.includes('url("../src/img/hero.svg")'));
+  for (const unchanged of [
+    "url(comment.png)",
+    "url(string.png)",
+    "url(#local)",
+    "url(/public.svg)",
+    "url(https://example.test/a.svg)",
+    "url(data:text/plain,/*raw*/)",
+    "myurl(other.png)",
+  ]) {
+    assert.ok(raw.includes(unchanged));
+  }
+  assert.ok((await bundleCss(entry)).includes('url("my%20assets/part.css?version")'));
+});
+
+test("bundling preserves external imports only when their original order is expressible", async (t) => {
+  const root = await fixture(t, {
+    "entry.css": '@layer base;\n@import "early.css";\n@import "/remote.css" screen;\n@import "local.css";',
+    "early.css": '@import "/remote.css" screen;',
+    "local.css": ".a { color: red; }",
+    "late.css": '@import "local.css";\n@import "/remote.css";',
+    "layered.css": '@import "early.css" layer(inner);',
+    "order.css": '@import "defines-layer.css";\n@import "/remote.css";',
+    "defines-layer.css": '@import "/earlier.css";\n@layer ui;',
+    "condition.css": '@import "local.css" layer(inner) supports(display: grid);',
+    "empty-layer.css": '@import "local.css" layer();',
+    "namespace.css": '@import "local.css";\n@namespace url("urn:example");',
+    "after-rule.css": '.a {}\n@import "local.css";',
+  });
+  const bundled = await bundleCss(join(root, "entry.css"));
+  assert.match(
+    bundled,
+    /^@layer base;\s*@import "\/remote\.css" screen;\s*@import "\/remote\.css" screen;\s*\.a/,
+  );
+  for (const file of ["late.css", "layered.css", "order.css"]) {
+    await assert.rejects(bundleCss(join(root, file)), /cannot stay in cascade order/);
+  }
+  await assert.rejects(bundleCss(join(root, "condition.css")), /Unsupported CSS @import modifiers/);
+  await assert.rejects(bundleCss(join(root, "empty-layer.css")), /Unsupported CSS @import modifiers/);
+  await assert.rejects(bundleCss(join(root, "namespace.css")), /Cannot bundle CSS @namespace/);
+  await assert.rejects(bundleCss(join(root, "after-rule.css")), /@import follows another rule/);
+});
+
+test("bundling detects symlink cycles and reports the importing file for missing imports", async (t) => {
+  const root = await fixture(t, {
+    "entry.css": '@import "loop.css";',
+    "missing.css": '@import "missing-package/css";',
+  });
+  await symlink("entry.css", join(root, "loop.css"));
+  await assert.rejects(bundleCss(join(root, "entry.css")), /Circular CSS import: .*entry\.css/);
+  await assert.rejects(
+    bundleCss(join(root, "missing.css")),
+    /Cannot resolve CSS @import "missing-package\/css" from .*missing\.css/,
+  );
+});

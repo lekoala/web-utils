@@ -27,6 +27,8 @@ New helpers should be generic, useful across projects, keep a small surface, fol
 
 Importing any module is SSR-safe: no module touches the DOM, globals, or observers at import time. A few helpers are browser-only at call time when their implicit default is used.
 
+`css/bundle` runs in Node and Bun. The `css` subpath also works in browsers.
+
 | Subpath             | Browser-only when calling without                     |
 |---------------------|-------------------------------------------------------|
 | `dom/*`             | an explicit `root` / `doc` / `parent` where supported |
@@ -77,6 +79,28 @@ collectVisibleDayOffsets(civilWeekday("2026-12-11"), 3, new Set([6, 7])); // [0,
 ```
 
 `civil-calendar` takes ISO weekdays (Monday = 1, Sunday = 7) and returns offsets in days. Apply the offsets with the date representation your component uses.
+
+## CSS
+
+`minifyCss(css)` removes comments and layout whitespace while preserving native CSS syntax, fallback declarations, and custom property values. It keeps a short comment when removing it would join tokens.
+
+```js
+import { minifyCss } from "@lekoala/web-utils/css";
+
+const minified = minifyCss(source);
+```
+
+`bundleCss(entry, options?)` resolves local `@import` rules and npm package exports using the runtime's CommonJS resolver. It returns a CSS string. Relative `url()` paths are rebased to `outDir`, which defaults to the entry file's directory. The caller writes the bundle and serves its assets.
+
+```js
+import { bundleCss } from "@lekoala/web-utils/css/bundle";
+import { writeFile } from "node:fs/promises";
+
+const css = await bundleCss("src/app.css", { minify: true, outDir: "dist" });
+await writeFile("dist/app.min.css", css);
+```
+
+Local imports support UTF-8 stylesheets, `layer` for anonymous layers, and `layer(name)` for named layers. The bundler rejects local imports with media queries or `supports()`, circular imports, and namespace rules in a merged bundle. External imports stay in place, including their modifiers and repetitions. An external import that would land after rules or inside a layer causes an error. When rebasing assets, use `url()` for relative references, including inside functions such as `image-set()`. For standalone JavaScript builds, reuse the returned string for both the CSS asset and the embedded stylesheet.
 
 ## Safe HTML templates
 
@@ -232,6 +256,8 @@ const payload = readJsonScript(root.querySelector("[data-events]")); // unknown
 | `timing`          | `debounce` (`cancel`, `flush`), `debounceLeading`, `throttle`, `debounceFrame`        |
 | `url`             | `appendParams`, `isExternalUrl`                                                       |
 | `form`            | `formDataToObject`                                                                    |
+| `css`             | `minifyCss`                                                                           |
+| `css/bundle`      | `bundleCss` (Node and Bun)                                                             |
 | `dom/query`       | `qs`, `qsa`, `byId`                                                                   |
 | `dom/create`      | `ce`, `insertAfter`, `parseHTML`                                                      |
 | `dom/html`        | `html`, `html.one`, `html.element`, `html.safe`, `html.safe.one`                       |
