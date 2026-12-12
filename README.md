@@ -109,7 +109,7 @@ const css = await bundleCss("src/app.css", {
 await writeFile("dist/app.min.css", css);
 ```
 
-`validateUrl` receives the stylesheet that authored the reference, the decoded URL value, and the absolute target path (query and fragment removed). It runs for every relative reference that depends on a filesystem location, including one the bundler would copy unchanged, and before any custom property rejection. Data URLs, root-relative paths, fragments and CSS schemes never reach it. The callback must be synchronous and its return value is ignored: the scanner cannot await, so a returned promise is refused with a `TypeError` instead of surfacing later.
+`validateUrl` receives the stylesheet that authored the reference, the decoded URL value, and the absolute target path (query and fragment removed). It runs for every relative `url()` asset reference that depends on a filesystem location, including one the bundler would copy unchanged, and before any custom property rejection. CSS `@import` targets are resolved and inlined by the bundler and never reach it. Data URLs, root-relative paths, fragments and CSS schemes never reach it. The callback must be synchronous and its return value is ignored: the scanner cannot await, so a returned promise is refused with a `TypeError` instead of surfacing later.
 
 `allowExternalImports: false` refuses any `http:`, protocol-relative or root-relative `@import` instead of preserving it. Use it for a closed artifact that must contain no surviving import; the default keeps external imports in place for consumer bundles.
 
