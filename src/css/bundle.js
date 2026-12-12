@@ -12,7 +12,9 @@ const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** @typedef {import("./scanner.js").Token} Token */
 /** @typedef {{ tokens: Token[], end: number, block: boolean, terminated: boolean }} Rule */
-/** @typedef {{ base: string, importsOpen: boolean, hasExternal: boolean, merged: boolean }} Bundle */
+/** @typedef {{ base: string, importsOpen: boolean, hasExternal: boolean, merged: boolean, validateUrl?: UrlValidator }} Bundle */
+/** @typedef {{ file: string, url: string, target: string }} UrlReference */
+/** @typedef {(reference: UrlReference) => void} UrlValidator */
 
 /** @param {Token} token */
 function atRule(token) {
@@ -136,8 +138,26 @@ function rebaseRelativeUrl(value, file, base) {
   return prefix + path + (suffix < 0 ? "" : target.href.slice(suffix));
 }
 
+/**
+ * Validate before any rebase decision: an unchanged spelling still references
+ * the source stylesheet's directory, so a policy cannot skip it.
+ * @param {string} value @param {string} file @param {UrlValidator} validate
+ */
+function validateRelativeUrl(value, file, validate) {
+  const target = new URL(value, pathToFileURL(file));
+  let path;
+  try {
+    path = fileURLToPath(target);
+  } catch (cause) {
+    throw new Error(`Cannot resolve relative CSS url() ${value} from ${file}`, { cause });
+  }
+  // The caller decides about query-only references, which resolve here to the
+  // stylesheet itself.
+  validate({ file, url: value, target: path });
+}
+
 /** @param {string} css @param {Rule} rule @param {string} file @param {Bundle} bundle */
-function renderRule(css, rule, file, { base, merged }) {
+function renderRule(css, rule, file, { base, merged, validateUrl }) {
   const moved = dirname(file) !== base;
   const checkCustomUrls = moved || merged;
   let output = "";
@@ -181,6 +201,7 @@ function renderRule(css, rule, file, { base, merged }) {
     }
     const original = urlValue(token, css);
     if (!original || EXTERNAL.test(original) || original.startsWith("#")) continue;
+    if (validateUrl) validateRelativeUrl(original, file, validateUrl);
     // An untyped custom property's URL resolves where the value is used, which
     // can be a different stylesheet from the declaration.
     if (customName && (checkCustomUrls || original.startsWith("?"))) {
@@ -292,16 +313,17 @@ async function inlineFile(file, stack, bundle) {
 /**
  * Inline local CSS imports and return the resulting stylesheet as a string.
  * @param {string} entry File to bundle.
- * @param {{ minify?: boolean, outDir?: string }} [options]
+ * @param {{ minify?: boolean, outDir?: string, validateUrl?: UrlValidator }} [options]
  * @returns {Promise<string>}
  */
-export async function bundleCss(entry, { minify = false, outDir } = {}) {
+export async function bundleCss(entry, { minify = false, outDir, validateUrl } = {}) {
   const file = resolve(entry);
   const css = await inlineFile(file, [], {
     base: outDir === undefined ? dirname(file) : resolve(outDir),
     importsOpen: true,
     hasExternal: false,
     merged: false,
+    validateUrl,
   });
   return minify ? minifyCss(css) : css;
 }
