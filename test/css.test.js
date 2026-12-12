@@ -257,3 +257,163 @@ test("bundling reports unreadable and invalid UTF-8 stylesheets with their paths
     /Invalid UTF-8 in CSS stylesheet .*encoding\.css/,
   );
 });
+
+test("bundling exposes every relative URL to a validator before rewriting it", async (t) => {
+  const root = await fixture(t, {
+    "src/entry.css": '@import "../node_modules/pkg/style.css";\n@import "local.css";',
+    "src/local.css": ".local { background: url(./icon.svg); }",
+    "src/icon.svg": "",
+    "node_modules/pkg/style.css": String.raw`.pkg {
+  background: url(./icon\ svg.svg?v=1#frag);
+  mask: url("mask.svg");
+  list-style-image: url(?version);
+  color: url(#icon), url(data:image/svg+xml,<svg/>), url(/root.svg);
+  cursor: url(D:/assets/cursor.cur), auto;
+}`,
+    "node_modules/pkg/icon svg.svg": "",
+    "node_modules/pkg/vars.css": ':root { --image: image-set("pixel.svg" 1x); }',
+    "src/merge.css": '@import "../node_modules/pkg/vars.css";',
+  });
+  const entry = join(root, "src/entry.css");
+  /** @type {{ file: string, url: string, target: string }[]} */
+  const references = [];
+  const validateUrl = (reference) => references.push(reference);
+
+  await bundleCss(entry, { outDir: join(root, "dist"), validateUrl });
+
+  assert.deepEqual(
+    references.map(({ file, url, target }) => ({
+      file: file.endsWith("style.css") ? "pkg/style.css" : "local.css",
+      url,
+      target: target.slice(root.length + 1),
+    })),
+    [
+      {
+        file: "pkg/style.css",
+        url: "./icon svg.svg?v=1#frag",
+        target: join("node_modules", "pkg", "icon svg.svg"),
+      },
+      { file: "pkg/style.css", url: "mask.svg", target: join("node_modules", "pkg", "mask.svg") },
+      {
+        file: "pkg/style.css",
+        url: "?version",
+        target: join("node_modules", "pkg", "style.css"),
+      },
+      { file: "local.css", url: "./icon.svg", target: join("src", "icon.svg") },
+    ],
+  );
+
+  // A custom property's image-set() URL is ambiguous once sheets merge; the
+  // validator still sees it before the bundler refuses the merge.
+  const custom = [];
+  await bundleCss(join(root, "node_modules/pkg/vars.css"), {
+    validateUrl: ({ url, target }) => custom.push({ url, target: target.slice(root.length + 1) }),
+  });
+  assert.deepEqual(custom, [{ url: "pixel.svg", target: join("node_modules", "pkg", "pixel.svg") }]);
+  await assert.rejects(
+    bundleCss(join(root, "src/merge.css"), {
+      validateUrl: () => {
+        throw new Error("rejected before the custom property");
+      },
+    }),
+    /rejected before the custom property/,
+  );
+  await assert.rejects(
+    bundleCss(join(root, "src/merge.css")),
+    /Relative CSS image-set\(\) URL in custom property --image/,
+  );
+
+  // A URL written as an absolute drive path is a CSS scheme, not a local file,
+  // so it never reaches the validator and stays as authored.
+  const raw = await bundleCss(entry, { outDir: join(root, "dist") });
+  assert.ok(raw.includes("url(D:/assets/cursor.cur)"));
+});
+
+test("a validator rejection reaches the caller and can enforce an asset policy", async (t) => {
+  const root = await fixture(t, {
+    "src/entry.css": '@import "../node_modules/pkg/style.css";\n@import "local.css";',
+    "src/local.css": ".local { background: url(./icon.svg); }",
+    "src/icon.svg": "",
+    "node_modules/pkg/style.css": ".pkg { background: url(./icon.svg); }",
+  });
+  const validateUrl = ({ file }) => {
+    if (file.includes("node_modules")) {
+      throw new Error(`Package stylesheet asset cannot be served: ${file}`);
+    }
+  };
+
+  await assert.rejects(
+    bundleCss(join(root, "src/entry.css"), { outDir: join(root, "dist"), validateUrl }),
+    /Package stylesheet asset cannot be served: .*node_modules[/\\]pkg[/\\]style\.css/,
+  );
+  await assert.doesNotReject(
+    bundleCss(join(root, "src/entry.css"), { outDir: join(root, "dist"), validateUrl: () => {} }),
+  );
+});
+
+test("url validation runs even when the bundle keeps the stylesheet's directory", async (t) => {
+  const root = await fixture(t, {
+    "node_modules/pkg/style.css": ".pkg { background: url(./icon.svg); }",
+  });
+  const source = join(root, "node_modules/pkg/style.css");
+  /** @type {string[]} */
+  const targets = [];
+
+  // Without outDir the source directory is the output directory, so the path
+  // is copied as written; the policy must still see it.
+  await bundleCss(source, { validateUrl: ({ target }) => targets.push(target) });
+  assert.deepEqual(targets, [join(root, "node_modules", "pkg", "icon.svg")]);
+  await assert.rejects(
+    bundleCss(source, {
+      validateUrl: () => {
+        throw new Error("rejected");
+      },
+    }),
+    /rejected/,
+  );
+});
+
+test("an asynchronous validator is rejected without leaving a rejection", async (t) => {
+  const root = await fixture(t, { "entry.css": ".a { background: url(icon.svg); }" });
+  const entry = join(root, "entry.css");
+
+  for (const validateUrl of [async () => {}, async () => Promise.reject(new Error("Rejected"))]) {
+    await assert.rejects(bundleCss(entry, { validateUrl }), /validateUrl must be synchronous/);
+  }
+  // Let a stray rejection reach the test runner: none should.
+  await new Promise((resolve) => setImmediate(resolve));
+});
+
+test("bundling can refuse external imports for a closed distribution", async (t) => {
+  const root = await fixture(t, {
+    "entry.css": '@import "https://example.com/fonts.css";\n.a { color: red; }',
+    "absolute.css": '@import "/remote.css";\n.a { color: red; }',
+    "upper.css": '@IMPORT "https://example.com/fonts.css";\n.a { color: red; }',
+    "text.css": '.a { content: "@import"; } /* @import "/x.css" */',
+    "local.css": '@import "part.css";\n.a { color: red; }',
+    "part.css": ".b { color: blue; }",
+  });
+
+  await assert.rejects(
+    bundleCss(join(root, "entry.css"), { allowExternalImports: false }),
+    /External CSS @import is not allowed in .*entry\.css: https:\/\/example\.com\/fonts\.css/,
+  );
+  await assert.rejects(
+    bundleCss(join(root, "absolute.css"), { allowExternalImports: false }),
+    /External CSS @import is not allowed in .*absolute\.css: \/remote\.css/,
+  );
+  await assert.rejects(
+    bundleCss(join(root, "upper.css"), { allowExternalImports: false }),
+    /External CSS @import is not allowed/,
+  );
+  // Strings and comments are not imports, and local graphs still flatten.
+  assert.equal(
+    await bundleCss(join(root, "text.css"), { allowExternalImports: false }),
+    '.a { content: "@import"; } /* @import "/x.css" */',
+  );
+  assert.ok(
+    (await bundleCss(join(root, "local.css"), { allowExternalImports: false })).includes(
+      ".b { color: blue; }",
+    ),
+  );
+});

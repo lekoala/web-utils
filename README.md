@@ -96,9 +96,22 @@ const minified = minifyCss(source);
 import { bundleCss } from "@lekoala/web-utils/css/bundle";
 import { writeFile } from "node:fs/promises";
 
-const css = await bundleCss("src/app.css", { minify: true, outDir: "dist" });
+const css = await bundleCss("src/app.css", {
+  minify: true,
+  outDir: "dist",
+  // See every relative reference before it is rewritten. Throw to reject it.
+  validateUrl: ({ file, target }) => {
+    if (/[/\\]node_modules[/\\]/.test(file) || /[/\\]node_modules[/\\]/.test(target)) {
+      throw new Error(`Unserved asset: ${target}`);
+    }
+  },
+});
 await writeFile("dist/app.min.css", css);
 ```
+
+`validateUrl` receives the stylesheet that authored the reference, the decoded URL value, and the absolute target path (query and fragment removed). It runs for every relative `url()` asset reference that depends on a filesystem location, including one the bundler would copy unchanged, and before any custom property rejection. CSS `@import` targets are resolved and inlined by the bundler and never reach it. Data URLs, root-relative paths, fragments and CSS schemes never reach it. The callback must be synchronous and its return value is ignored: the scanner cannot await, so a returned promise is refused with a `TypeError` instead of surfacing later.
+
+`allowExternalImports: false` refuses any `http:`, protocol-relative or root-relative `@import` instead of preserving it. Use it for a closed artifact that must contain no surviving import; the default keeps external imports in place for consumer bundles.
 
 Local imports support UTF-8 stylesheets, `layer` for anonymous layers, and `layer(name)` for named layers. The bundler rejects local imports with media queries or `supports()`, circular imports, and namespace rules in a merged bundle. External imports stay in place, including their modifiers and repetitions. An external import that would land after rules or inside a layer causes an error. Asset rebasing supports `url()` and quoted image options in `image-set()`. For standalone JavaScript builds, reuse the returned string for both the CSS asset and the embedded stylesheet.
 
