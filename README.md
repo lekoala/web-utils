@@ -34,7 +34,8 @@ Importing any module is SSR-safe: no module touches the DOM, globals, or observe
 | `dom/*`                               | an explicit `root` / `doc` / `parent` where supported |
 | `custom-elements.defineCustomElement` | an explicit `registry`                                |
 | `url.isExternalUrl`                   | an explicit `base` (needs `location`)                 |
-| `form`                                | works in any runtime with `FormData`                  |
+
+Within `form`, `formDataToObject` works in any runtime with `FormData`; `onFormReset` is browser-only at call time because it observes DOM reset events. Its resolver mode also requires a document.
 
 ## Install
 
