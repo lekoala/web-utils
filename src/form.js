@@ -22,7 +22,9 @@
  * Attempt ids are local to this subscription and increase in observation
  * order. They let a consumer tie its own state revision to the attempt that
  * caused it, and therefore preserve a newer application write over an older
- * accepted reset.
+ * accepted reset. The observer listens in the capture phase, so `onStart` runs
+ * before a bubble listener registered earlier on the form can write a value:
+ * that write is then observed as newer by the settlement.
  *
  * `form` may be a function resolving the current form. That mode observes
  * document-level resets, so a control enhanced before it is inserted into a
@@ -54,7 +56,10 @@ export function onFormReset(form, onSettle, { onStart, signal } = {}) {
   const direct = typeof form === "function" ? null : form;
   /** @type {EventTarget} */
   const target = direct ?? document;
-  const capture = direct === null;
+  // Capture always: a listener registered earlier on the form must not write a
+  // value before the attempt is observed, or that write would look older than
+  // the reset and be overwritten by the settlement.
+  const capture = true;
 
   let nextId = 0;
   /** @type {{ id: number, event: Event }[]} */

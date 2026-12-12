@@ -286,7 +286,12 @@ a cancelled attempt never undoes an accepted one. Attempt ids are local to the
 subscription and increase in observation order. To keep a newer application
 write, a consumer records its own revision per attempt id in `onStart` and
 compares the current revision with the last accepted attempt at settlement;
-the utility never knows the value or the revision itself.
+the utility never knows the value or the revision itself. The reset listener
+runs in the capture phase, so `onStart` precedes a bubble listener registered
+earlier on the form; a write that listener performs during the event counts as
+newer. It cannot precede an application capture listener registered earlier on
+the same target, and the native algorithm still restores its defaults after
+every listener, so the consumer re-asserts the newer value at settlement.
 
 Listeners and a pending settlement are dropped when the `AbortSignal` aborts.
 The returned cleanup function does the same and is idempotent.
@@ -297,8 +302,9 @@ unreconciled component. There is no native post-reset event to close that gap.
 Reset events are not composed, so the form reference is the observation point:
 a form inside an open or closed shadow root works without a document listener.
 Pass a resolver instead, `() => control.form`, to follow a form the control
-joins after enhancement: that mode listens on the document in the capture phase
-and filters by the resolved form.
+joins after enhancement: that mode listens on the current document in the
+capture phase and filters by the resolved form. A form in another document,
+such as an iframe, needs a subscription in that document.
 
 ## Public subpaths
 

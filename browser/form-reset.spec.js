@@ -100,6 +100,45 @@ test("a later listener cancels an accepted-looking reset", async ({ page }) => {
   expect(log.settlement).toEqual({ accepted: false, attempts: [{ id: 1, accepted: false }] });
 });
 
+test("capture observes the attempt before an earlier application listener writes", async ({ page }) => {
+  await mount(page, FORM);
+
+  const result = await page.evaluate(async () => {
+    const { onFormReset } = await import("/form.js");
+    const form = document.getElementById("form");
+    const input = form.elements.a;
+    input.value = "typed";
+    let revision = 0;
+    const log = { startRevisions: [], settleRevision: null, valueAtSettle: null };
+    // Registered before the observer: capture must still run first.
+    form.addEventListener("reset", () => {
+      revision++;
+      input.value = "app";
+    });
+    window.__reset = log;
+    onFormReset(
+      form,
+      () => {
+        log.settleRevision = revision;
+        log.valueAtSettle = input.value;
+        log.settled = true;
+      },
+      { onStart: () => log.startRevisions.push(revision) },
+    );
+    form.reset();
+    return "scheduled";
+  });
+
+  expect(result).toBe("scheduled");
+  const log = await settle(page);
+  // onStart saw the attempt before the application write: the write is newer.
+  expect(log.startRevisions).toEqual([0]);
+  expect(log.settleRevision).toBe(1);
+  // The native algorithm still restores its default after every listener; the
+  // consumer's revision is what lets it re-assert the newer write.
+  expect(log.valueAtSettle).toBe("default");
+});
+
 test("a real reset button restores and settles", async ({ page }) => {
   await mount(page, FORM);
   await page.evaluate(async () => {
