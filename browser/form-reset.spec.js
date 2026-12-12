@@ -367,6 +367,35 @@ test("aborting before, during and after the event drops the settlement", async (
   expect(result).toEqual({ before: 0, during: 0, pending: 0 });
 });
 
+test("two accepted resets in one task settle once with both attempts", async ({ page }) => {
+  await mount(page, FORM);
+
+  const result = await page.evaluate(async () => {
+    const { onFormReset } = await import("/form.js");
+    const form = document.getElementById("form");
+    form.elements.a.value = "typed";
+    const log = { starts: 0, settlements: [] };
+    onFormReset(form, (settlement) => log.settlements.push(settlement), {
+      onStart: () => log.starts++,
+    });
+    form.reset();
+    form.reset();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return log;
+  });
+
+  expect(result.starts).toBe(2);
+  expect(result.settlements).toEqual([
+    {
+      accepted: true,
+      attempts: [
+        { id: 1, accepted: true },
+        { id: 2, accepted: true },
+      ],
+    },
+  ]);
+});
+
 test("overlapping resets settle once with every attempt in order", async ({ page }) => {
   await mount(page, FORM);
 
