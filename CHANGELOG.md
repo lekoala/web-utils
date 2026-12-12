@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - `css/bundle`: `validateUrl` option receives every relative `url()` reference before rebasing, so a consumer can enforce an asset-serving policy with the source stylesheet and resolved target.
+- `css/bundle`: `allowExternalImports: false` refuses every external `@import`, for artifacts that must contain no surviving import.
 
 ## [0.4.0] - 2026-12-11
 

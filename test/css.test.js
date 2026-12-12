@@ -364,3 +364,48 @@ test("url validation runs even when the bundle keeps the stylesheet's directory"
     /rejected/,
   );
 });
+
+test("an asynchronous validator is rejected without leaving a rejection", async (t) => {
+  const root = await fixture(t, { "entry.css": ".a { background: url(icon.svg); }" });
+  const entry = join(root, "entry.css");
+
+  for (const validateUrl of [async () => {}, async () => Promise.reject(new Error("Rejected"))]) {
+    await assert.rejects(bundleCss(entry, { validateUrl }), /validateUrl must be synchronous/);
+  }
+  // Let a stray rejection reach the test runner: none should.
+  await new Promise((resolve) => setImmediate(resolve));
+});
+
+test("bundling can refuse external imports for a closed distribution", async (t) => {
+  const root = await fixture(t, {
+    "entry.css": '@import "https://example.com/fonts.css";\n.a { color: red; }',
+    "absolute.css": '@import "/remote.css";\n.a { color: red; }',
+    "upper.css": '@IMPORT "https://example.com/fonts.css";\n.a { color: red; }',
+    "text.css": '.a { content: "@import"; } /* @import "/x.css" */',
+    "local.css": '@import "part.css";\n.a { color: red; }',
+    "part.css": ".b { color: blue; }",
+  });
+
+  await assert.rejects(
+    bundleCss(join(root, "entry.css"), { allowExternalImports: false }),
+    /External CSS @import is not allowed in .*entry\.css: https:\/\/example\.com\/fonts\.css/,
+  );
+  await assert.rejects(
+    bundleCss(join(root, "absolute.css"), { allowExternalImports: false }),
+    /External CSS @import is not allowed in .*absolute\.css: \/remote\.css/,
+  );
+  await assert.rejects(
+    bundleCss(join(root, "upper.css"), { allowExternalImports: false }),
+    /External CSS @import is not allowed/,
+  );
+  // Strings and comments are not imports, and local graphs still flatten.
+  assert.equal(
+    await bundleCss(join(root, "text.css"), { allowExternalImports: false }),
+    '.a { content: "@import"; } /* @import "/x.css" */',
+  );
+  assert.ok(
+    (await bundleCss(join(root, "local.css"), { allowExternalImports: false })).includes(
+      ".b { color: blue; }",
+    ),
+  );
+});

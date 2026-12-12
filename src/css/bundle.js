@@ -12,9 +12,13 @@ const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** @typedef {import("./scanner.js").Token} Token */
 /** @typedef {{ tokens: Token[], end: number, block: boolean, terminated: boolean }} Rule */
-/** @typedef {{ base: string, importsOpen: boolean, hasExternal: boolean, merged: boolean, validateUrl?: UrlValidator }} Bundle */
+/** @typedef {{ base: string, importsOpen: boolean, hasExternal: boolean, merged: boolean, allowExternalImports: boolean, validateUrl?: UrlValidator }} Bundle */
 /** @typedef {{ file: string, url: string, target: string }} UrlReference */
-/** @typedef {(reference: UrlReference) => void} UrlValidator */
+/**
+ * Called synchronously for every relative url() before rebasing. Throw to
+ * reject the reference; a promise is refused because the scanner cannot await.
+ * @typedef {(reference: UrlReference) => void} UrlValidator
+ */
 
 /** @param {Token} token */
 function atRule(token) {
@@ -153,7 +157,14 @@ function validateRelativeUrl(value, file, validate) {
   }
   // The caller decides about query-only references, which resolve here to the
   // stylesheet itself.
-  validate({ file, url: value, target: path });
+  const result = /** @type {void | PromiseLike<unknown>} */ (validate({ file, url: value, target: path }));
+  // A validator is a policy check, not a hook: the scanner is synchronous and
+  // cannot await. A rejected promise would otherwise surface as an unhandled
+  // rejection after the bundle has already been returned.
+  if (result && typeof result.then === "function") {
+    Promise.resolve(result).catch(() => {});
+    throw new TypeError(`validateUrl must be synchronous in ${file}`);
+  }
 }
 
 /** @param {string} css @param {Rule} rule @param {string} file @param {Bundle} bundle */
@@ -280,6 +291,9 @@ async function inlineFile(file, stack, bundle) {
       }
       const specifier = urlValue(target, css);
       if (EXTERNAL.test(specifier)) {
+        if (!bundle.allowExternalImports) {
+          throw new Error(`External CSS @import is not allowed in ${file}: ${specifier}`);
+        }
         if (!bundle.importsOpen) {
           throw new Error(`External CSS @import cannot stay in cascade order in ${file}: ${specifier}`);
         }
@@ -313,16 +327,20 @@ async function inlineFile(file, stack, bundle) {
 /**
  * Inline local CSS imports and return the resulting stylesheet as a string.
  * @param {string} entry File to bundle.
- * @param {{ minify?: boolean, outDir?: string, validateUrl?: UrlValidator }} [options]
+ * @param {{ minify?: boolean, outDir?: string, allowExternalImports?: boolean, validateUrl?: UrlValidator }} [options]
  * @returns {Promise<string>}
  */
-export async function bundleCss(entry, { minify = false, outDir, validateUrl } = {}) {
+export async function bundleCss(
+  entry,
+  { minify = false, outDir, allowExternalImports = true, validateUrl } = {},
+) {
   const file = resolve(entry);
   const css = await inlineFile(file, [], {
     base: outDir === undefined ? dirname(file) : resolve(outDir),
     importsOpen: true,
     hasExternal: false,
     merged: false,
+    allowExternalImports,
     validateUrl,
   });
   return minify ? minifyCss(css) : css;
