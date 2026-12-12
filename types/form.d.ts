@@ -38,12 +38,17 @@ export type FormResetOptions = {
  * caused it, and therefore preserve a newer application write over an older
  * accepted reset.
  *
- * @param {HTMLFormElement} form
+ * `form` may be a function resolving the current form. That mode observes
+ * document-level resets, so a control enhanced before it is inserted into a
+ * form still works; a form inside a shadow root must be passed by reference,
+ * because reset events are not composed.
+ *
+ * @param {HTMLFormElement | (() => HTMLFormElement | null)} form
  * @param {(settlement: ResetSettlement) => void} onSettle
  * @param {FormResetOptions} [options]
  * @returns {() => void} Removes the listener and drops a pending settlement.
  */
-export declare function onFormReset(form: HTMLFormElement, onSettle: (settlement: ResetSettlement) => void, { onStart, signal }?: FormResetOptions): () => void;
+export declare function onFormReset(form: HTMLFormElement | (() => HTMLFormElement | null), onSettle: (settlement: ResetSettlement) => void, { onStart, signal }?: FormResetOptions): () => void;
 /**
  * Convert FormData to a plain object while preserving duplicate keys as arrays.
  *

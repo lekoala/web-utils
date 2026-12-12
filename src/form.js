@@ -24,14 +24,23 @@
  * caused it, and therefore preserve a newer application write over an older
  * accepted reset.
  *
- * @param {HTMLFormElement} form
+ * `form` may be a function resolving the current form. That mode observes
+ * document-level resets, so a control enhanced before it is inserted into a
+ * form still works; a form inside a shadow root must be passed by reference,
+ * because reset events are not composed.
+ *
+ * @param {HTMLFormElement | (() => HTMLFormElement | null)} form
  * @param {(settlement: ResetSettlement) => void} onSettle
  * @param {FormResetOptions} [options]
  * @returns {() => void} Removes the listener and drops a pending settlement.
  */
 export function onFormReset(form, onSettle, { onStart, signal } = {}) {
-  if (!form || typeof form.addEventListener !== "function") {
-    throw TypeError("onFormReset() requires a form element.");
+  const resolver = typeof form === "function";
+  if (!resolver && (!form || typeof form.addEventListener !== "function")) {
+    throw TypeError("onFormReset() requires a form element or a form resolver.");
+  }
+  if (resolver && typeof document === "undefined") {
+    throw TypeError("onFormReset() requires a document to observe a resolved form.");
   }
   if (typeof onSettle !== "function") {
     throw TypeError("onFormReset() requires a settle callback.");
@@ -40,6 +49,12 @@ export function onFormReset(form, onSettle, { onStart, signal } = {}) {
     throw TypeError("onFormReset() requires onStart to be a function.");
   }
   if (signal?.aborted) return () => {};
+
+  const resolve = typeof form === "function" ? form : () => form;
+  const direct = typeof form === "function" ? null : form;
+  /** @type {EventTarget} */
+  const target = direct ?? document;
+  const capture = direct === null;
 
   let nextId = 0;
   /** @type {{ id: number, event: Event }[]} */
@@ -64,6 +79,7 @@ export function onFormReset(form, onSettle, { onStart, signal } = {}) {
 
   /** @param {Event} event */
   const start = (event) => {
+    if (resolver && event.target !== resolve()) return;
     const attempt = { id: ++nextId };
     pending.push({ id: attempt.id, event });
     // The timer is only a boundary: it must run after the event dispatch and
@@ -76,14 +92,14 @@ export function onFormReset(form, onSettle, { onStart, signal } = {}) {
   const stop = () => {
     if (!active) return;
     active = false;
-    form.removeEventListener("reset", start);
+    target.removeEventListener("reset", start, capture);
     signal?.removeEventListener("abort", stop);
     if (timer) clearTimeout(timer);
     timer = 0;
     pending = [];
   };
 
-  form.addEventListener("reset", start);
+  target.addEventListener("reset", start, capture);
   signal?.addEventListener("abort", stop, { once: true });
 
   return stop;

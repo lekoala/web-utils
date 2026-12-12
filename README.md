@@ -296,6 +296,9 @@ The guarantee stops at the task boundary: application code that runs between
 unreconciled component. There is no native post-reset event to close that gap.
 Reset events are not composed, so the form reference is the observation point:
 a form inside an open or closed shadow root works without a document listener.
+Pass a resolver instead, `() => control.form`, to follow a form the control
+joins after enhancement: that mode listens on the document in the capture phase
+and filters by the resolved form.
 
 ## Public subpaths
 

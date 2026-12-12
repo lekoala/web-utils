@@ -280,6 +280,37 @@ test("multiple forms settle independently", async ({ page }) => {
   expect(result.second).toHaveLength(1);
 });
 
+test("a form resolver observes a form assigned after subscription", async ({ page }) => {
+  await mount(
+    page,
+    `<input id="control" name="a" value="typed"><form id="other"><input name="b" value="x"></form>`,
+  );
+
+  const result = await page.evaluate(async () => {
+    const { onFormReset } = await import("/form.js");
+    const control = document.getElementById("control");
+    const log = { settlements: [] };
+    onFormReset(
+      () => control.form,
+      (settlement) => log.settlements.push(settlement),
+    );
+
+    const form = document.createElement("form");
+    document.body.append(form);
+    form.append(control);
+    control.value = "typed";
+    form.reset();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // Another form's reset must not reach the resolver.
+    document.getElementById("other").reset();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return log;
+  });
+
+  expect(result.settlements).toEqual([{ accepted: true, attempts: [{ id: 1, accepted: true }] }]);
+});
+
 test("multiple consumers on the same form each settle", async ({ page }) => {
   await mount(page, FORM);
 
