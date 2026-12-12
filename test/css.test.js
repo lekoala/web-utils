@@ -288,10 +288,18 @@ test("bundling exposes every relative URL to a validator before rewriting it", a
       target: target.slice(root.length + 1),
     })),
     [
-      { file: "pkg/style.css", url: "./icon svg.svg?v=1#frag", target: "node_modules/pkg/icon svg.svg" },
-      { file: "pkg/style.css", url: "mask.svg", target: "node_modules/pkg/mask.svg" },
-      { file: "pkg/style.css", url: "?version", target: "node_modules/pkg/style.css" },
-      { file: "local.css", url: "./icon.svg", target: "src/icon.svg" },
+      {
+        file: "pkg/style.css",
+        url: "./icon svg.svg?v=1#frag",
+        target: join("node_modules", "pkg", "icon svg.svg"),
+      },
+      { file: "pkg/style.css", url: "mask.svg", target: join("node_modules", "pkg", "mask.svg") },
+      {
+        file: "pkg/style.css",
+        url: "?version",
+        target: join("node_modules", "pkg", "style.css"),
+      },
+      { file: "local.css", url: "./icon.svg", target: join("src", "icon.svg") },
     ],
   );
 
@@ -301,7 +309,7 @@ test("bundling exposes every relative URL to a validator before rewriting it", a
   await bundleCss(join(root, "node_modules/pkg/vars.css"), {
     validateUrl: ({ url, target }) => custom.push({ url, target: target.slice(root.length + 1) }),
   });
-  assert.deepEqual(custom, [{ url: "pixel.svg", target: "node_modules/pkg/pixel.svg" }]);
+  assert.deepEqual(custom, [{ url: "pixel.svg", target: join("node_modules", "pkg", "pixel.svg") }]);
   await assert.rejects(
     bundleCss(join(root, "src/merge.css"), {
       validateUrl: () => {
@@ -354,7 +362,7 @@ test("url validation runs even when the bundle keeps the stylesheet's directory"
   // Without outDir the source directory is the output directory, so the path
   // is copied as written; the policy must still see it.
   await bundleCss(source, { validateUrl: ({ target }) => targets.push(target) });
-  assert.deepEqual(targets, [join(root, "node_modules/pkg/icon.svg")]);
+  assert.deepEqual(targets, [join(root, "node_modules", "pkg", "icon.svg")]);
   await assert.rejects(
     bundleCss(source, {
       validateUrl: () => {
